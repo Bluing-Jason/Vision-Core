@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="現場值班屏">現場值班屏</title>
+<script src="/i18n.js"></script>
+<style>
+/* 值班屏設計前提：離線可用、數米外仍可看清、以手指觸控（並非滑鼠）、
+   長時間開啟不可燒屏、機房光線偏暗。因此字體大、對比高、不依賴外部資源。 */
+:root{
+  --ink:#0B1219; --panel:#131E29; --line:#27394B;
+  --text:#DCE6EF; --dim:#7C94A8;
+  --flag:#E8A33D; --alarm:#E2574C; --ok:#48A98A; --link:#5FB0E8;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--ink);color:var(--text);
+  font-family:ui-sans-serif,-apple-system,"PingFang HK","Noto Sans HK","Microsoft JhengHei",sans-serif;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-tap-highlight-color:transparent}
+#app{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+
+header{display:flex;align-items:center;gap:18px;padding:14px 26px;
+  border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:21px;font-weight:600}
+header .site{color:var(--dim);font-size:16px}
+header .right{margin-left:auto;display:flex;align-items:center;gap:22px;font-size:16px}
+.language-control{position:fixed;top:16px;right:24px;z-index:10}
+.language-control select{min-height:36px;padding:6px 10px;background:var(--panel);
+  color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit;cursor:pointer}
+header .right{padding-right:130px}
+.pill{display:flex;align-items:center;gap:8px;color:var(--dim)}
+.led{width:10px;height:10px;border-radius:50%;background:var(--dim)}
+.led.ok{background:var(--ok);box-shadow:0 0 0 4px rgba(72,169,138,.18)}
+.led.bad{background:var(--alarm);box-shadow:0 0 0 4px rgba(226,87,76,.18)}
+#clock{font-size:26px;font-weight:600;letter-spacing:.01em}
+
+main{display:grid;grid-template-columns:1fr 380px;gap:0;min-height:0}
+.stage{position:relative;background:#05090D;display:grid;place-items:center;overflow:hidden}
+.stage img{max-width:100%;max-height:100%;object-fit:contain}
+.stage .none{color:var(--dim);font-size:19px;text-align:center;padding:40px}
+.box{position:absolute;border:3px solid var(--flag)}
+.box b{position:absolute;top:-30px;left:-3px;background:var(--flag);color:#1B1204;
+  font-size:16px;font-weight:700;padding:2px 9px}
+.burn{position:absolute;top:14px;left:18px;font-size:16px;
+  color:rgba(220,230,239,.9);text-shadow:0 1px 3px #000}
+
+.info{border-left:1px solid var(--line);background:var(--panel);
+  display:flex;flex-direction:column;min-height:0}
+.cur{padding:22px 24px;border-bottom:1px solid var(--line)}
+.cur .sev{display:inline-block;padding:3px 12px;font-size:15px;font-weight:600;
+  border-radius:3px;margin-bottom:12px}
+.sev.high{background:var(--alarm);color:#fff}
+.sev.mid{background:var(--flag);color:#1B1204}
+.sev.low{background:var(--line);color:var(--text)}
+.cur h2{margin:0 0 6px;font-size:30px;font-weight:600;line-height:1.2}
+.cur .where{font-size:18px;color:var(--dim)}
+.cur .when{font-size:17px;color:var(--dim);margin-top:4px}
+.cur .say{margin:14px 0 0;font-size:17px;line-height:1.6;color:var(--text)}
+
+.queue{flex:1;overflow-y:auto;min-height:0}
+.queue h3{margin:0;padding:12px 24px;font-size:15px;color:var(--dim);font-weight:500;
+  border-bottom:1px solid var(--line)}
+.q{display:block;width:100%;text-align:left;padding:14px 24px;background:none;border:none;
+  border-bottom:1px solid #1B2836;border-left:4px solid transparent;color:inherit;
+  font:inherit;cursor:pointer}
+.q.high{border-left-color:var(--alarm)}
+.q.mid{border-left-color:var(--flag)}
+.q[aria-current="true"]{background:#1C2C3B}
+.q .t{font-size:18px;font-weight:500}
+.q .m{font-size:15px;color:var(--dim);margin-top:2px}
+
+footer{display:flex;gap:14px;padding:16px 24px;border-top:1px solid var(--line);
+  background:var(--panel)}
+button.act{flex:1;padding:22px;font-size:24px;font-weight:600;border:1px solid var(--line);
+  background:#1C2C3B;color:var(--text);border-radius:4px;cursor:pointer}
+button.act:active{background:#26394B}
+button.act.key{background:var(--flag);border-color:var(--flag);color:#1B1204}
+button.act.key:active{background:#FFB94A}
+button.act:disabled{opacity:.35}
+
+/* 有未處理的高風險事件時，整塊螢幕邊框緩慢閃動，數米外亦可察覺 */
+#edge{position:fixed;inset:0;pointer-events:none;border:0 solid var(--alarm);z-index:5}
+@keyframes alertPulse{0%,100%{border-width:0}50%{border-width:12px}}
+#edge.on{animation:alertPulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){#edge.on{animation:none;border-width:8px}}
+
+#idle{position:fixed;inset:0;background:var(--ink);display:none;place-items:center;
+  text-align:center;z-index:8}
+#idle.on{display:grid}
+#idle .big{font-size:64px;font-weight:600;letter-spacing:.01em}
+#idle .sub{font-size:20px;color:var(--dim);margin-top:12px}
+#idle .t{font-size:96px;font-weight:600;margin-bottom:26px}
+
+@media(max-width:1100px){
+  main{grid-template-columns:1fr;grid-template-rows:minmax(220px,40%) 1fr}
+  .info{border-left:none;border-top:1px solid var(--line)}
+}
+@media(max-width:850px){
+  header{flex-wrap:wrap;padding-right:170px;gap:10px}
+  header .right{padding-right:0;margin-left:0;flex-wrap:wrap;gap:12px}
+}
+</style>
+</head>
+<body>
+<div id="edge"></div>
+<div class="language-control">
+  <select data-language-switch aria-label="界面語言" data-i18n-aria-label="界面語言">
+    <option value="zh-HK">繁體中文</option>
+    <option value="en">English</option>
+  </select>
+</div>
+
+<div id="app">
+  <header>
+    <h1 data-i18n="現場值班屏">現場值班屏</h1>
+    <span class="site" id="site"></span>
+    <div class="right">
+      <span class="pill"><span class="led" id="ledSrv"></span><span id="srv">—</span></span>
+      <span class="pill"><span class="led" id="ledNet"></span><span id="net">—</span></span>
+      <span id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage" id="stage"><div class="none" data-i18n="等待事件">等待事件</div></div>
+    <div class="info">
+      <div class="cur" id="cur"></div>
+      <div class="queue">
+        <h3><span data-i18n="待處理">待處理</span> <span id="qn"></span></h3>
+        <div id="queue"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <button class="act key" id="bAck" data-i18n="確認收到">確認收到</button>
+    <button class="act" id="bNext" data-i18n="下一宗">下一宗</button>
+    <button class="act" id="bMute">靜音</button>
+  </footer>
+</div>
+
+<div id="idle">
+  <div>
+    <div class="t" id="idleClock">--:--</div>
+    <div class="big" data-i18n="一切正常">一切正常</div>
+    <div class="sub" id="idleSub"></div>
+  </div>
+</div>
+
+<script>
+/* 值班屏：離線可用，不依賴任何外部資源。提示音以 Web Audio 即時合成，
+   不使用音效檔，因此斷網或無法連上 CDN 時仍可發聲。 */
+const K = new URLSearchParams(location.search).get("k") || "";
+window.VisionI18n.configureEventTranslations(`/api/v1/wall/english?k=${encodeURIComponent(K)}`);
+const $ = s => document.querySelector(s);
+const tr = (key, values) => window.VisionI18n.t(key, values);
+let EVENTS = [], idx = 0, muted = false, lastTopId = null, audioCtx = null;
+let lastStatus = null, serverConnectionFailed = false;
+window.VisionI18n.apply(document);
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const p2 = n => String(n).padStart(2, "0");
+
+function tick(){
+  const d = new Date();
+  $("#clock").textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  $("#idleClock").textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+setInterval(tick, 1000); tick();
+
+/* 兩短聲：在嘈雜的地盤辦公室足夠顯著，又不會像火警鐘般引起恐慌 */
+function beep(){
+  if (muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    [0, 0.42].forEach(off => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      const t = audioCtx.currentTime + off;
+      o.type = "square"; o.frequency.setValueAtTime(880, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.30);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.32);
+    });
+  } catch (e) { /* 無法發聲不應影響畫面顯示 */ }
+}
+
+async function load(){
+  let d;
+  try {
+    const r = await fetch(`/api/v1/wall/state?k=${encodeURIComponent(K)}`);
+    if (!r.ok) throw new Error(r.status);
+    d = await r.json();
+  } catch (e) {
+    serverConnectionFailed = true;
+    renderStatus();
+    return;
+  }
+  const st = d.status;
+  lastStatus = st;
+  serverConnectionFailed = false;
+  renderStatus();
+
+  const prevTop = EVENTS[0] && EVENTS[0].id;
+  EVENTS = d.events || [];
+  const top = EVENTS[0] && EVENTS[0].id;
+  if (top && top !== prevTop && top !== lastTopId) { lastTopId = top; idx = 0; beep(); }
+  if (idx >= EVENTS.length) idx = 0;
+
+  $("#idle").classList.toggle("on", EVENTS.length === 0);
+  $("#edge").classList.toggle("on", EVENTS.some(e => e.severity === "high" || e.severity === "critical"));
+  render();
+}
+
+function renderStatus(){
+  const st = lastStatus;
+  if (serverConnectionFailed) {
+    $("#ledSrv").className = "led bad";
+    $("#srv").textContent = tr("連線失敗");
+  } else if (st) {
+    $("#ledSrv").className = "led " + (st.servers_online >= st.servers_total && st.servers_total ? "ok" : "bad");
+    $("#srv").textContent = tr("分析主機 {online}/{total}", {online:st.servers_online, total:st.servers_total});
+  }
+  if (!st) return;
+  $("#site").textContent = st.site_name || "";
+  if (st.role === "edge") {
+    const on = st.uplink === "online";
+    $("#ledNet").className = "led " + (on ? "ok" : "bad");
+    $("#net").textContent = on ? tr("已連接雲端") : st.pending_sync
+      ? tr("離線．待傳 {count}", {count:st.pending_sync}) : tr("離線");
+  } else {
+    $("#ledNet").className = "led ok";
+    $("#net").textContent = tr("雲端平台");
+  }
+  $("#idleSub").textContent = tr("過去 24 小時 {count} 宗事件．全部已處理", {count:st.events_24h});
+}
+
+function sevClass(s){ return s === "high" || s === "critical" ? "high" : s === "low" ? "low" : "mid"; }
+function sevLabel(s){ return s === "high" || s === "critical" ? tr("高風險") : s === "low" ? tr("低") : tr("注意"); }
+
+async function wallImageError(image){
+  const box=image.parentNode?.querySelector('.imgerr'),source=image.src;image.remove();if(!box)return;box.style.display='block';
+  const event=EVENTS[idx];if(!event?.privacy?.image_enabled)return;
+  const url=new URL(source,location.origin),id=url.pathname.match(/^\/media\/(\d+)$/)?.[1];if(!id)return;
+  const params=new URLSearchParams();for(const key of ['t','e','s'])if(url.searchParams.has(key))params.set(key,url.searchParams.get(key));
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+  try{
+    const r=await fetch('/api/v1/media/'+id+'/privacy'+(params.size?'?'+params:''),{signal:controller.signal});
+    const state=await r.json();if(!box.isConnected)return;
+    box.textContent=tr(state.status==='pending'||state.status==='processing'?'圖片人臉遮罩處理中，請稍候。':state.status==='unavailable'||state.status==='disabled'?'遮臉服務尚未就緒，請聯絡管理員。':'圖片遮臉未能完成；不會提供未遮罩原圖。');
+  }catch(e){if(box.isConnected)box.textContent=tr('遮臉服務尚未就緒，請聯絡管理員。');}
+  finally{clearTimeout(timeout);}
+}
+
+function render(){
+  $("#qn").textContent = EVENTS.length ? tr("{count} 宗", {count:EVENTS.length}) : "";
+  $("#bAck").disabled = $("#bNext").disabled = !EVENTS.length;
+  $("#bMute").textContent = muted ? tr("已靜音") : tr("靜音");
+
+  if (!EVENTS.length) {
+    $("#stage").innerHTML = `<div class="none">${esc(tr("等待事件"))}</div>`;
+    $("#cur").innerHTML = "";
+    $("#queue").innerHTML = "";
+    return;
+  }
+  const e = EVENTS[idx];
+  const t = e.event_time ? new Date(e.event_time) : null;
+  const when = t ? `${p2(t.getHours())}:${p2(t.getMinutes())}:${p2(t.getSeconds())}` : "";
+
+  $("#stage").innerHTML = e.media_url
+    ? `<img src="${e.media_url}" alt=""
+         onerror="wallImageError(this)">
+       <div class="none imgerr" style="display:none">${esc(tr(e.privacy?.image_enabled?'圖片人臉遮罩處理中，請稍候。':'已收到圖片，但無法解碼'))}</div>
+       <span class="burn">${esc(e.camera_label || "")}</span>`
+    : `<div class="none">${e.snapshot_status === "expected"
+        ? esc(tr("圖片傳送中")) : esc(tr("此事件沒有圖片"))}</div>`;
+
+  $("#cur").innerHTML = `
+    <span class="sev ${sevClass(e.severity)}">${esc(sevLabel(e.severity))}</span>
+    <h2>${window.VisionI18n.eventText(e, "types", tr("事件"))}</h2>
+    <div class="where">${esc(e.camera_label || "")}</div>
+    <div class="when">${when}　${esc(tr("第 {index} / {total} 宗", {index:idx + 1, total:EVENTS.length}))}</div>
+    ${e.description ? `<p class="say">${window.VisionI18n.eventText(e, "description")}</p>` : ""}
+    ${e.object_count ? `<p class="say" style="color:var(--dim);font-size:15px">${esc(e.max_score != null
+      ? tr("偵測到 {count} 個目標，最高信心 {score}%。", {count:e.object_count, score:(e.max_score * 100).toFixed(0)})
+      : tr("偵測到 {count} 個目標。", {count:e.object_count}))}</p>` : ""}`;
+
+  $("#queue").innerHTML = EVENTS.map((x, i) => `
+    <button class="q ${sevClass(x.severity)}" data-i="${i}" aria-current="${i === idx}">
+      <div class="t">${window.VisionI18n.eventText(x, "types", "事件", false)}</div>
+      <div class="m">${x.description ? window.VisionI18n.eventText(x, "description", "", false) : esc(x.camera_label || "")}</div>
+    </button>`).join("");
+  window.VisionI18n.apply($("#cur"));
+  window.VisionI18n.apply($("#queue"));
+  document.querySelectorAll(".q").forEach(b =>
+    b.onclick = () => { idx = +b.dataset.i; render(); });
+}
+
+$("#bNext").onclick = () => { if (EVENTS.length) { idx = (idx + 1) % EVENTS.length; render(); } };
+$("#bMute").onclick = () => {
+  muted = !muted;
+  $("#bMute").textContent = muted ? tr("已靜音") : tr("靜音");
+  $("#bMute").classList.toggle("key", muted);
+};
+window.addEventListener("visioncore:languagechange", () => {
+  renderStatus();
+  render();
+});
+$("#bAck").onclick = async () => {
+  const e = EVENTS[idx];
+  if (!e) return;
+  $("#bAck").disabled = true;
+  try {
+    await fetch(`/api/v1/wall/ack/${e.id}?k=${encodeURIComponent(K)}`, { method: "POST" });
+  } catch (err) { /* 離線時仍要嘗試，失敗則等待下一次輪詢 */ }
+  await load();
+};
+
+/* 瀏覽器要求先有使用者互動才准播放音效，因此在首次觸碰時解鎖 */
+["click", "touchstart", "keydown"].forEach(ev =>
+  document.addEventListener(ev, function unlock(){
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      audioCtx.resume();
+    } catch (e) {}
+    document.removeEventListener(ev, unlock);
+  }, { once: true }));
+
+render();
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

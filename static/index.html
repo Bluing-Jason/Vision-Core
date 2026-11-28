@@ -1,0 +1,2401 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="Bluing AI 事件管理平台">Bluing AI 事件管理平台</title>
+<style>
+:root{
+  --ink:#0E1419; --panel:#161E26; --panel2:#1C262F; --line:#26323C;
+  --text:#D7E0E8; --muted:#7A8B99; --dim:#4E5F6D;
+  --signal:#F0A202; --ok:#3FA787; --alert:#D9534F; --info:#5A9BD5;
+  --rail:196px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--ink); color:var(--text);
+  font-family:ui-sans-serif,-apple-system,"Segoe UI","PingFang HK","Microsoft JhengHei",sans-serif;
+  font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
+}
+code,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12px}
+button{font:inherit;cursor:pointer}
+a{color:var(--info)}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- 登入 ---------- */
+#login{position:fixed;inset:0;display:grid;place-items:center;background:var(--ink);z-index:50}
+.loginbox{width:340px;padding:32px;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.loginbox h1{margin:0 0 4px;font-size:19px;font-weight:600;letter-spacing:.01em}
+.loginbox p{margin:0 0 24px;color:var(--muted);font-size:13px}
+.field{margin-bottom:14px}
+.field label{display:block;margin-bottom:5px;font-size:12px;color:var(--muted)}
+input,select,textarea{
+  width:100%;padding:8px 10px;background:var(--ink);color:var(--text);
+  border:1px solid var(--line);border-radius:3px;font:inherit
+}
+input:focus,select:focus{border-color:var(--dim);outline:none}
+.btn{white-space:nowrap;padding:8px 14px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px}
+.btn:hover{background:#22303B}
+.btn.primary{background:var(--signal);border-color:var(--signal);color:#1A1206;font-weight:600}
+.btn.primary:hover{background:#FFB524}
+.btn.wide{width:100%;justify-content:center}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.danger{background:transparent;border-color:var(--alert);color:var(--alert)}
+.btn.danger:hover{background:var(--alert);color:#fff}
+.err{color:var(--alert);font-size:13px;min-height:19px;margin-top:8px}
+
+/* ---------- 框架 ---------- */
+#shell{display:none;height:100%}
+#shell.on{display:grid;grid-template-columns:var(--rail) 1fr}
+nav{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}
+.brand{padding:18px 18px 14px;border-bottom:1px solid var(--line)}
+.brand b{display:block;font-size:14px;font-weight:600}
+.brand span{font-size:11px;color:var(--dim)}
+nav a.nav{
+  display:flex;align-items:center;gap:9px;padding:9px 18px;color:var(--muted);
+  text-decoration:none;border-left:2px solid transparent;font-size:13px
+}
+nav a.nav:hover{color:var(--text);background:#1A242D}
+nav a.nav.on{color:var(--text);background:#1A242D;border-left-color:var(--signal)}
+nav a.nav .ct{margin-left:auto;font-size:11px;color:var(--signal)}
+.navfoot{margin-top:auto;padding:14px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.live{display:flex;align-items:center;gap:7px;margin-bottom:9px;font-size:12px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.dot.on{background:var(--ok)}
+.dot.bad{background:var(--alert)}
+main{overflow:auto;padding:22px 26px 60px}
+h2.page{margin:0 0 3px;font-size:17px;font-weight:600}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 20px}
+.page-sec{display:none}
+.page-sec.on{display:block}
+
+/* ---------- 概覽 ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:24px}
+.kpi{background:var(--panel);padding:16px 18px}
+.kpi .n{font-size:26px;font-weight:600;line-height:1.1}
+.kpi .l{font-size:12px;color:var(--muted);margin-top:3px}
+.kpi.attn .n{color:var(--signal)}
+.kpi.bad .n{color:var(--alert)}
+.grid2{display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.card h3{margin:0;padding:12px 16px;font-size:13px;font-weight:600;border-bottom:1px solid var(--line)}
+.card .body{padding:14px 16px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px}
+.bars .b{flex:1;background:var(--info);min-height:2px;border-radius:1px 1px 0 0}
+.bars .b:hover{background:var(--signal)}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:6px}
+.tlist{list-style:none;margin:0;padding:0}
+.tlist li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #1E2830;font-size:13px}
+.tlist li:last-child{border:0}
+.tlist .bar{height:5px;background:var(--info);border-radius:2px;flex:none}
+.tlist .n{margin-left:auto;color:var(--muted);font-size:12px}
+
+/* ---------- 篩選 ---------- */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:flex-end}
+.filters .field{margin:0;min-width:132px}
+.filters input,.filters select{padding:6px 8px;font-size:13px}
+
+/* ---------- 事件中心 ---------- */
+.split{display:grid;grid-template-columns:minmax(380px,1fr) minmax(400px,1.05fr);gap:18px;align-items:start}
+.evlist{background:var(--panel);border:1px solid var(--line);border-radius:3px;max-height:calc(100vh - 220px);overflow:auto}
+.ev{display:grid;grid-template-columns:52px 1fr auto;gap:11px;padding:10px 13px;border-bottom:1px solid #1E2830;cursor:pointer;align-items:center}
+.ev.pick{grid-template-columns:16px 52px 1fr auto}
+.ev input.ck{width:15px;height:15px;margin:0;padding:0;accent-color:var(--signal);cursor:pointer}
+.ev.chk{background:#1F2A22}
+.bulkbar{display:none;align-items:center;gap:10px;padding:8px 12px;margin-bottom:10px;
+  background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--signal);border-radius:3px;font-size:13px}
+.bulkbar.on{display:flex;flex-wrap:wrap}
+.bulkbar .n{font-weight:600;color:var(--signal)}
+.bulkbar .sp{flex:1}
+.bulkbar label{display:flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer;user-select:none}
+.bulkbar input{width:15px;height:15px;margin:0;accent-color:var(--signal)}
+.ev:hover{background:#1A242D}
+.ev.sel{background:#1E2A34;box-shadow:inset 2px 0 0 var(--signal)}
+.ev .thumb{width:52px;height:38px;background:#0B1015;border:1px solid var(--line);border-radius:2px;object-fit:cover;display:block}
+.ev .noimg{display:grid;place-items:center;font-size:10px;color:var(--dim)}
+.ev .t1{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .t2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .right{text-align:right;white-space:nowrap}
+.ev .time{font-size:11.5px;color:var(--muted)}
+/* 媒體到齊指示：Phase 1 最需要一眼看到的東西 */
+.slots{display:inline-flex;gap:3px;margin-top:4px}
+.slot{width:17px;height:14px;border:1px solid var(--line);border-radius:2px;display:grid;place-items:center;font-size:9px;color:var(--dim)}
+.slot.expect{border-color:var(--signal);color:var(--signal)}
+.slot.ready{border-color:var(--ok);background:rgba(63,167,135,.16);color:var(--ok)}
+.slot.miss{border-color:var(--alert);color:var(--alert)}
+.tag{display:inline-block;white-space:nowrap;padding:1px 6px;border-radius:2px;font-size:11px;border:1px solid var(--line);color:var(--muted)}
+.tag.pending{border-color:var(--signal);color:var(--signal)}
+.tag.ok{border-color:var(--ok);color:var(--ok)}
+.tag.bad{border-color:var(--alert);color:var(--alert)}
+
+/* ---------- 事件詳情 ---------- */
+.detail{background:var(--panel);border:1px solid var(--line);border-radius:3px;position:sticky;top:0}
+.stage{position:relative;background:#080C10;border-bottom:1px solid var(--line)}
+.stage img,.stage video{display:block;width:100%;max-height:52vh;object-fit:contain;background:#080C10}
+.stage .empty{padding:56px 0;text-align:center;color:var(--dim);font-size:13px}
+.playback-panel{padding:16px;background:#101820;color:var(--muted);font-size:13px}
+.playback-panel:empty{display:none}
+.playback-panel .btn{margin:8px 8px 0 0}
+.bbox{position:absolute;border:1.5px solid var(--signal);box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.bbox b{position:absolute;top:-17px;left:-1.5px;}
+.bbox.high b{top:0;background:var(--signal);color:#1A1206;font-size:10px;padding:0 4px;border-radius:2px 2px 0 0;font-weight:600;white-space:nowrap}
+.dl{display:grid;grid-template-columns:88px 1fr;gap:5px 12px;font-size:12.5px;margin:0}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0;word-break:break-all}
+.acts{display:flex;flex-wrap:wrap;gap:7px;padding:12px 16px;border-top:1px solid var(--line)}
+.timeline{list-style:none;margin:0;padding:0;font-size:12.5px}
+.timeline li{padding:5px 0 5px 13px;border-left:1px solid var(--line);position:relative}
+.timeline li:before{content:"";position:absolute;left:-3.5px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--dim)}
+
+/* ---------- 表格 ---------- */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:9px 12px;color:var(--muted);font-weight:500;font-size:12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #1E2830;vertical-align:top}
+tr:last-child td{border-bottom:0}
+.keybox{display:flex;gap:6px;align-items:center;margin:3px 0}
+.keybox code{flex:1;background:var(--ink);padding:4px 7px;border-radius:2px;border:1px solid var(--line);overflow-wrap:anywhere}
+.mini{padding:3px 8px;font-size:11.5px}
+.empty-state{padding:44px 20px;text-align:center;color:var(--muted);font-size:13px}
+pre.raw{background:var(--ink);border:1px solid var(--line);border-radius:3px;padding:11px;max-height:280px;overflow:auto;font-size:11.5px;margin:0;white-space:pre-wrap;word-break:break-all}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--signal);padding:11px 15px;border-radius:3px;font-size:13px;z-index:60;max-width:330px}
+@media(max-width:1080px){
+  #shell.on{grid-template-columns:1fr}
+  nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .brand,.navfoot{display:none}
+  .split,.grid2{grid-template-columns:1fr}
+  .detail{position:static}
+}
+.nt-layout{display:grid;gap:22px}.nt-card{padding:18px;margin-bottom:16px}.nt-row{display:flex;align-items:center;gap:14px;padding:13px;border:1px solid var(--edge);border-radius:5px;margin:8px 0;flex-wrap:wrap}.nt-address{flex:1;min-width:150px;overflow-wrap:anywhere}.nt-off .nt-address{color:var(--muted);text-decoration:line-through}.nt-check{white-space:nowrap;font-size:12px}.nt-check input{width:auto}.nt-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.nt-add>input{flex:1;min-width:180px}.nt-toggle{display:inline-flex;align-items:center;gap:9px;cursor:pointer}.nt-toggle input{position:absolute;opacity:0;width:1px;height:1px}.nt-toggle input+span{display:inline-block;width:36px;height:20px;background:#344458;border-radius:20px;position:relative}.nt-toggle input+span:before{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#b7c5d6;top:2px;left:2px;transition:transform .15s}.nt-toggle input:checked+span{background:#087f65}.nt-toggle input:checked+span:before{transform:translateX(16px);background:#18d994}.nt-toggle input:focus-visible+span{outline:2px solid #5bb5ff;outline-offset:3px}
+.language-control{position:fixed;right:16px;top:12px;z-index:90;display:flex;gap:8px;align-items:center;background:var(--panel);padding:6px 8px;border:1px solid var(--line);border-radius:3px}.language-control label{font-size:12px;color:var(--muted)}.language-control select{width:auto;min-width:110px;padding:5px 8px}.loginbox{width:min(440px,calc(100vw - 32px))}main{padding-top:64px}html[lang="en"]{--rail:224px}html[lang="en"] .dl{grid-template-columns:120px 1fr}html[lang="en"] .slot{width:auto;min-width:32px;padding:0 3px}table{display:block;overflow-x:auto}html[lang="en"] nav a.nav{overflow-wrap:anywhere}.nt-layout>div{min-width:0}.btnrow{display:flex;flex-wrap:wrap;gap:8px}@media(max-width:1080px){nav{padding-top:56px;flex:none}main{padding-top:22px}.language-control label{display:none}}
+.field .nt-toggle{display:inline-flex;align-items:center;gap:9px}.nt-toggle input+span{flex:none}.nt-toggle [data-i18n-dynamic]{min-width:0}@media(max-width:1080px){#shell.on{grid-template-rows:auto minmax(0,1fr)}nav{align-items:flex-start}nav a.nav{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}html[lang="en"] nav a.nav{overflow-wrap:normal}}
+.rp-filter-card{padding:16px;margin:18px 0}.rp-filter-card .filters{margin-bottom:12px}.rp-filter-card .field{min-width:160px;flex:1}.rp-filter-card label{font-size:12px;color:var(--muted)}.rp-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.rp-images{display:inline-flex;align-items:center;gap:7px;cursor:pointer}.rp-images input{width:16px;height:16px;margin:0;accent-color:var(--signal)}.rp-note{margin:10px 0 0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.rp-preview{display:grid;gap:18px;margin-bottom:20px}.rp-preview .kpis{grid-template-columns:repeat(4,minmax(110px,1fr));margin:0}.rp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.rp-grid>.card{min-width:0}.rp-scroll{overflow:auto;max-height:350px}.rp-table{display:table}.rp-table .rp-n{text-align:right}.rp-trend{height:170px;display:block;width:100%}.rp-description{min-width:230px;max-width:440px;white-space:pre-wrap;overflow-wrap:anywhere}.rp-titleline{display:flex;align-items:center;gap:12px;justify-content:space-between}.rp-titleline h3{border:0;flex:1}.rp-titleline .btn{margin-right:12px}.rp-history{margin-top:24px}.rp-message{padding:12px 16px;color:var(--muted);font-size:13px}.rp-preview[hidden],#rpTenantField[hidden]{display:none!important}.rp-job-period{white-space:nowrap}.rp-job-error{font-size:12px;color:var(--alert);max-width:400px;overflow-wrap:anywhere}@media(max-width:740px){.rp-grid{grid-template-columns:1fr}.rp-preview .kpis{grid-template-columns:repeat(2,minmax(110px,1fr))}.rp-filter-card .field{min-width:140px}.rp-filter-card{padding:12px}.rp-trend{height:140px}main{padding-left:14px;padding-right:14px}}
+/* Face settings follow the AIBox settings-card layout. */
+.fp-card{max-width:920px;padding:24px;background:#1d293a;border:1px solid #334155;border-radius:12px}.fp-head{display:flex;align-items:center;gap:14px;margin-bottom:22px}.fp-icon{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:12px;background:#223b5a;color:#91bdf0}.fp-icon svg{width:24px;height:24px}.fp-heading{flex:1;min-width:0}.fp-heading h3{font-size:16px;border:0;padding:0;margin:0 0 4px}.fp-heading p,.fp-note{font-size:12px;color:#98abc3;margin:0;line-height:1.7}.fp-pill{font-size:11px;color:#91bdf0;border:1px solid #31445f;border-radius:18px;padding:5px 10px;white-space:nowrap}.fp-row{display:flex;gap:18px;justify-content:space-between;align-items:center;border:1px solid #334155;border-radius:11px;padding:17px 18px;margin:12px 0;background:#192537}.fp-row strong{display:block;font-size:13px;margin-bottom:6px}.fp-row p{font-size:12px;color:#98abc3;margin:0;max-width:530px}.fp-control{display:flex;align-items:center;gap:12px;flex:none}.fp-state{font-size:12px;color:#94a3b8;white-space:nowrap}.fp-state.on{color:#50e4a5}.fp-state.dirty{color:#f7c65a}.fp-switch{display:inline-flex;position:relative;cursor:pointer}.fp-switch input{position:absolute;opacity:0;width:1px;height:1px}.fp-switch span{width:44px;height:26px;border-radius:26px;background:#475569;display:block;position:relative}.fp-switch span:before{content:'';position:absolute;width:20px;height:20px;background:white;border-radius:50%;top:3px;left:3px;transition:transform .15s}.fp-switch input:checked+span{background:#18c55a}.fp-switch input:checked+span:before{transform:translateX(18px)}.fp-switch input:focus-visible+span{outline:2px solid #8ec5ff;outline-offset:4px}.fp-switch input:disabled+span{opacity:.5;cursor:not-allowed}.fp-footer{display:flex;align-items:center;gap:20px;justify-content:space-between;margin-top:20px}.fp-save{background:#3b82f6;border-color:#3b82f6;border-radius:7px;padding:9px 18px}.fp-save:hover{background:#4c8ef8}.fp-runtime{margin:15px 0 0;padding:12px;border:1px solid #51647d;border-radius:8px;font-size:12px;color:#b4c3d5}.fp-runtime code{display:block;margin-top:7px;overflow-wrap:anywhere}.fp-runtime[hidden],#fpTenantField[hidden]{display:none!important}.fp-message{font-size:12px;min-height:19px;margin-top:12px;color:var(--alert)}.fp-readonly{margin-top:12px;font-size:12px;color:#f7c65a}.fp-panel[hidden]{display:none!important}.fp-modal{position:fixed;inset:0;z-index:95;background:#030712b3;display:grid;place-items:center;padding:20px}.fp-modal[hidden]{display:none!important}.fp-dialog{width:min(640px,100%);max-height:90vh;overflow:auto;background:#1d293a;border:1px solid #334155;border-radius:15px;padding:24px}.fp-dialog-head{display:flex;gap:16px;align-items:center;justify-content:space-between}.fp-dialog-head h3{margin:0;font-size:16px}.fp-close{background:none;border:0;color:#a3b5ca;font-size:23px;padding:0 4px}.fp-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}.fp-permission{display:flex;align-items:flex-start;gap:12px;padding:17px 14px;border:1px solid #3b4d67;border-radius:11px;cursor:pointer}.fp-permission:has(input:checked){background:#203650;border-color:#6eaafa}.fp-permission input{width:17px;height:17px;flex:none;accent-color:#3b82f6;margin:3px 0 0}.fp-permission strong{display:block;font-size:13px}.fp-permission small{display:block;font-size:12px;color:#98abc3;margin-top:7px}.fp-permission:has(input:disabled){cursor:default}.fp-dialog-actions{display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #334155;margin:20px -24px -24px;padding:18px 24px}.fp-image-panel{padding:38px 18px;color:var(--muted);text-align:center;font-size:13px}.fp-image-panel .btn{margin-top:12px}.fp-image-panel[hidden]{display:none!important}
+@media(max-width:640px){.fp-card{padding:18px}.fp-head{flex-wrap:wrap;gap:12px}.fp-pill{margin-left:56px}.fp-row{padding:15px 13px;gap:12px;align-items:flex-start}.fp-control{flex-direction:column-reverse;gap:8px}.fp-footer{flex-direction:column;align-items:stretch;gap:15px}.fp-save{width:100%}.fp-permissions{grid-template-columns:1fr}.fp-dialog{padding:20px}.fp-dialog-actions{margin:18px -20px -20px;padding:16px 20px}}
+@media(max-width:640px){.fp-head .fp-heading{flex:1 1 calc(100% - 56px);min-width:0}.fp-head .fp-pill{flex:none}}
+.nt-scope{flex-basis:100%;min-width:0;border-top:1px solid var(--edge);padding-top:10px}.nt-scope summary{cursor:pointer;font-size:12px;overflow-wrap:anywhere}.nt-scope-mode{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}.nt-scope-mode select{width:auto;max-width:100%}.nt-camera-search{margin-bottom:8px}.nt-camera-list{max-height:230px;overflow-y:auto;border:1px solid var(--edge);border-radius:4px;padding:6px}.nt-camera-option{display:flex;gap:9px;align-items:flex-start;padding:7px;font-size:12px;cursor:pointer;overflow-wrap:anywhere}.nt-camera-option input{width:16px;height:16px;flex:none;margin-top:1px}.nt-camera-option[hidden]{display:none}.nt-scope [hidden]{display:none!important}
+</style>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="language-control"><label for="uiLanguage" data-i18n="界面語言">界面語言</label><select id="uiLanguage" data-language-switch aria-label="Language"><option value="zh-HK">繁體中文</option><option value="en">English</option></select></div>
+
+<div id="login">
+  <form class="loginbox" onsubmit="doLogin(event)">
+    <h1><span data-i18n="Bluing AI 事件管理平台">Bluing AI 事件管理平台</span></h1>
+    <p><span data-i18n="請登入以繼續">請登入以繼續</span></p>
+    <div class="field"><label for="lu"><span data-i18n="帳號">帳號</span></label><input id="lu" autocomplete="username" required></div>
+    <div class="field"><label for="lp"><span data-i18n="密碼">密碼</span></label><input id="lp" type="password" autocomplete="current-password" required></div>
+    <button class="btn primary wide" type="submit"><span data-i18n="登入">登入</span></button>
+    <div class="err" id="lerr"></div>
+  </form>
+</div>
+
+<div id="shell">
+  <nav>
+    <div class="brand"><b>Bluing AI</b><span><span data-i18n="事件管理平台">事件管理平台</span></span></div>
+    <a class="nav on" href="#overview" data-p="overview"><span data-i18n="概覽">概覽</span></a>
+    <a class="nav" href="#events" data-p="events"><span data-i18n="事件中心">事件中心</span><span class="ct" id="navPending"></span></a>
+    <a class="nav" href="#reports" data-p="reports"><span data-i18n="報表中心">報表中心</span></a>
+      <a class="nav" href="#live" data-p="live" id="navLive" style="display:none"><span data-i18n="即時畫面">即時畫面</span></a>
+    <a class="nav" href="#devices" data-p="devices"><span data-i18n="設備管理">設備管理</span></a>
+    <a class="nav" href="#cameras" data-p="cameras"><span data-i18n="攝像機">攝像機</span></a>
+    <a class="nav" href="#edge" data-p="edge"><span data-i18n="現場機">現場機</span></a>
+      <a class="nav" href="#users" data-p="users"><span data-i18n="客戶與用戶">客戶與用戶</span></a>
+      <a class="nav" href="#notifications" data-p="notifications" id="navNotifications" style="display:none"><span data-i18n="通知設定">通知設定</span></a>
+      <a class="nav" href="#privacy" data-p="privacy" id="navPrivacy" style="display:none"><span data-i18n="人臉馬賽克">人臉馬賽克</span></a>
+      <a class="nav" href="#minimax" data-p="minimax" id="navMinimax" style="display:none"><span data-i18n="AI圖片分析">AI圖片分析</span></a>
+      <a class="nav" href="#ingestlog" data-p="ingestlog"><span data-i18n="接收日誌">接收日誌</span></a>
+    <div class="navfoot">
+      <div class="live"><span class="dot" id="sseDot"></span><span id="sseTxt"><span data-i18n="連線中">連線中</span></span></div>
+      <div id="whoami" style="margin-bottom:9px"></div>
+      <button class="btn mini" onclick="myPw()"><span data-i18n="更改密碼">更改密碼</span></button>
+      <button class="btn mini" onclick="doLogout()"><span data-i18n="登出">登出</span></button>
+    </div>
+  </nav>
+
+  <main>
+    <!-- 概覽 -->
+    <section class="page-sec on" id="p-overview">
+      <h2 class="page"><span data-i18n="概覽">概覽</span></h2>
+      <p class="sub"><span data-i18n="過去 24 小時的接收情況">過去 24 小時的接收情況</span></p>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card">
+          <h3><span data-i18n="每小時事件量">每小時事件量</span></h3>
+          <div class="body"><div class="bars" id="bars"></div><div class="axis"><span><span data-i18n="24 小時前">24 小時前</span></span><span><span data-i18n="現在">現在</span></span></div></div>
+        </div>
+        <div class="card">
+          <h3><span data-i18n="事件類型">事件類型</span></h3>
+          <div class="body"><ul class="tlist" id="typeList"></ul></div>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:18px">
+        <div class="card">
+          <h3><span data-i18n="最新事件">最新事件</span></h3>
+          <div id="latest"></div>
+        </div>
+        <div class="card">
+          <h3><span data-i18n="設備健康">設備健康</span></h3>
+          <div id="health"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 事件中心 -->
+    <section class="page-sec" id="p-events">
+      <h2 class="page"><span data-i18n="事件中心">事件中心</span></h2>
+      <p class="sub"><span data-i18n="新事件會即時出現在列表頂部">新事件會即時出現在列表頂部</span></p>
+      <div class="filters">
+        <div class="field"><label><span data-i18n="關鍵字">關鍵字</span></label><input id="fq" placeholder="攝像機、事件類型或描述" data-i18n-placeholder="攝像機、事件類型或描述"></div>
+        <div class="field"><label><span data-i18n="處理狀態">處理狀態</span></label><select id="fRev">
+          <option value="all" data-i18n="全部">全部</option><option value="pending" data-i18n="未處理">未處理</option>
+          <option value="acknowledged" data-i18n="已確認">已確認</option><option value="resolved" data-i18n="已完成">已完成</option>
+          <option value="false_alarm" data-i18n="誤報">誤報</option></select></div>
+        <div class="field"><label><span data-i18n="狀態">狀態</span></label><select id="fStatus">
+          <option value="all" data-i18n="全部">全部</option><option value="triggered" data-i18n="偵測中">偵測中</option>
+          <option value="snapshot_ready" data-i18n="已取得圖片">已取得圖片</option><option value="ended" data-i18n="已結束">已結束</option>
+          <option value="video_ready" data-i18n="已取得影片">已取得影片</option><option value="completed" data-i18n="已完成">已完成</option>
+          <option value="incomplete" data-i18n="缺少圖片或影片">缺少圖片或影片</option></select></div>
+        <div class="field"><label><span data-i18n="分析主機">分析主機</span></label><select id="fDev"><option value="all" data-i18n="全部">全部</option></select></div>
+        <button class="btn" onclick="loadEvents()"><span data-i18n="套用">套用</span></button>
+        <button class="btn" onclick="exportCsv()"><span data-i18n="匯出 CSV">匯出 CSV</span></button>
+      </div>
+      <div class="bulkbar" id="bulkbar">
+        <label><input type="checkbox" id="ckAll" onchange="pickAll(this.checked)"><span data-i18n="全選本頁">全選本頁</span></label>
+        <span><span data-i18n="已選">已選</span> <span class="n" id="pickN">0</span> <span data-i18n="宗">宗</span></span>
+        <span class="sp"></span>
+        <button class="btn sm" onclick="pickClear()"><span data-i18n="清除選取">清除選取</span></button>
+        <button class="btn sm danger" id="bulkDel" onclick="delPicked()" disabled><span data-i18n="刪除所選">刪除所選</span></button>
+      </div>
+      <div class="split">
+        <div class="evlist" id="evlist"></div>
+        <div id="detail"></div>
+      </div>
+    </section>
+
+    <!-- 報表中心 -->
+    <section class="page-sec" id="p-reports">
+      <h2 class="page"><span data-i18n="報表中心">報表中心</span></h2>
+      <p class="sub"><span data-i18n="按範本產生報表總覽與事件詳細記錄，可附抓拍圖片。">按範本產生報表總覽與事件詳細記錄，可附抓拍圖片。</span></p>
+      <form class="card rp-filter-card" id="rpForm" onsubmit="previewReport(event)">
+        <div class="filters">
+          <div class="field" id="rpTenantField" hidden><label for="rpTenant" data-i18n="客戶">客戶</label><select id="rpTenant" onchange="reportTenantChanged()"></select></div>
+          <div class="field"><label for="rpPreset" data-i18n="日期範圍">日期範圍</label><select id="rpPreset" onchange="reportDatePreset()"><option value="today" data-i18n="今天">今天</option><option value="yesterday" data-i18n="昨天">昨天</option><option value="last7" data-i18n="最近 7 天">最近 7 天</option><option value="month" data-i18n="本月">本月</option><option value="custom" selected data-i18n="自訂日期">自訂日期</option></select></div>
+          <div class="field"><label for="rpStart" data-i18n="開始日期">開始日期</label><input id="rpStart" type="date" required onchange="reportDateChanged()"></div>
+          <div class="field"><label for="rpEnd" data-i18n="結束日期">結束日期</label><input id="rpEnd" type="date" required onchange="reportDateChanged()"></div>
+          <div class="field"><label for="rpBasis" data-i18n="統計時間">統計時間</label><select id="rpBasis" onchange="reportFiltersChanged()"><option value="recorded" data-i18n="平台首次記錄時間">平台首次記錄時間</option><option value="event" data-i18n="事件發生時間">事件發生時間</option></select></div>
+        </div>
+        <div class="filters">
+          <div class="field"><label for="rpDevice" data-i18n="裝置範圍">裝置範圍</label><select id="rpDevice" onchange="reportDeviceChanged()"><option value="" data-i18n="全部裝置">全部裝置</option></select></div>
+          <div class="field"><label for="rpCamera" data-i18n="點位">點位</label><select id="rpCamera" onchange="reportFiltersChanged()"><option value="" data-i18n="全部點位">全部點位</option></select></div>
+          <div class="field"><label for="rpType" data-i18n="警報類型">警報類型</label><select id="rpType" onchange="reportFiltersChanged()"><option value="" data-i18n="全部類型">全部類型</option></select></div>
+          <div class="field"><label for="rpReview" data-i18n="覆核">覆核</label><select id="rpReview" onchange="reportFiltersChanged()"><option value="all" data-i18n="全部">全部</option><option value="confirmed" data-i18n="已確認">已確認</option><option value="false_alarm" data-i18n="誤報">誤報</option><option value="pending" data-i18n="待覆核">待覆核</option></select></div>
+        </div>
+        <div class="rp-actions">
+          <label class="rp-images" for="rpImages"><input id="rpImages" type="checkbox" checked onchange="reportFiltersChanged()"><span data-i18n="包含抓拍圖片">包含抓拍圖片</span></label>
+          <button class="btn" id="rpPreviewBtn" type="submit" disabled><span data-i18n="預覽報表">預覽報表</span></button>
+          <button class="btn primary" id="rpExportBtn" type="button" onclick="createReport()" disabled><span data-i18n="產生 Excel 報表">產生 Excel 報表</span></button>
+        </div>
+        <p class="rp-note" data-i18n="日期及統計均採香港時間（UTC+8）；同步事件的首次記錄時間保留來源建立時間。">日期及統計均採香港時間（UTC+8）；同步事件的首次記錄時間保留來源建立時間。</p>
+        <p class="rp-note" data-i18n="Excel 跟隨產生時的介面語言。英文版會使用英文描述，缺少翻譯時透過既有翻譯服務處理；原始記錄不變。已確認表示覆核結果，不代表已完成現場處理。">Excel 跟隨產生時的介面語言。英文版會使用英文描述，缺少翻譯時透過既有翻譯服務處理；原始記錄不變。已確認表示覆核結果，不代表已完成現場處理。</p>
+        <p class="rp-note" data-i18n="預覽按查詢時資料計算；背景產生報表時會重新統計。">預覽按查詢時資料計算；背景產生報表時會重新統計。</p>
+        <p class="rp-note" id="rpLimits"></p>
+        <div class="err" id="rpError" role="alert"></div>
+      </form>
+      <div id="rpPreviewIntro" class="card rp-message"><span data-i18n="選擇篩選條件後，按「預覽報表」查看統計。">選擇篩選條件後，按「預覽報表」查看統計。</span></div>
+      <div id="rpPreview" class="rp-preview" hidden>
+        <div><b id="rpScope"></b><div class="rp-note" id="rpPreviewPeriod"></div></div>
+        <div class="kpis" id="rpKpis"></div>
+        <div class="rp-message card" id="rpComparison"></div>
+        <div class="rp-grid">
+          <div class="card"><h3 data-i18n="警報類型分析">警報類型分析</h3><div class="rp-scroll" id="rpTypes"></div><p class="rp-note" style="padding:0 16px 12px" data-i18n="同一事件可包含多個類型，類型合計可能大於事件總數。">同一事件可包含多個類型，類型合計可能大於事件總數。</p></div>
+          <div class="card"><h3 data-i18n="每日警報趨勢">每日警報趨勢</h3><div class="body" id="rpTrend"></div></div>
+          <div class="card"><h3 data-i18n="點位警報統計">點位警報統計</h3><div class="rp-scroll" id="rpPoints"></div></div>
+          <div class="card"><h3 data-i18n="每日明細">每日明細</h3><div class="rp-scroll" id="rpDays"></div></div>
+        </div>
+        <div class="card"><h3 data-i18n="事件詳細記錄（預覽前 10 宗）">事件詳細記錄（預覽前 10 宗）</h3><div class="rp-scroll" id="rpEvents"></div></div>
+      </div>
+      <div class="card rp-history">
+        <div class="rp-titleline"><h3 data-i18n="報表下載紀錄">報表下載紀錄</h3><button class="btn mini" type="button" onclick="loadReportHistory()"><span data-i18n="重新整理紀錄">重新整理紀錄</span></button></div>
+        <p class="rp-note" style="padding:0 16px" data-i18n="背景產生報表，可離開此頁；完成後從紀錄下載。檔案保留 7 天。">背景產生報表，可離開此頁；完成後從紀錄下載。檔案保留 7 天。</p>
+        <div class="err" id="rpHistoryError" role="alert" style="padding:0 16px"></div>
+        <div id="rpHistory"><div class="empty-state" data-i18n="載入中…">載入中…</div></div>
+      </div>
+    </section>
+
+    <!-- 設備 -->
+    <section class="page-sec" id="p-devices">
+      <h2 class="page"><span data-i18n="設備管理">設備管理</span></h2>
+      <p class="sub"><span data-i18n="每部 AI Server 使用獨立金鑰。更換金鑰後，舊的推送地址會即時失效。">每部 AI Server 使用獨立金鑰。更換金鑰後，舊的推送地址會即時失效。</span></p>
+      <div style="margin-bottom:14px"><button class="btn primary" onclick="showAddDevice()"><span data-i18n="新增 AI Server">新增 AI Server</span></button></div>
+      <div id="addDevice"></div>
+      <div class="card"><div id="devlist"></div></div>
+    </section>
+
+    <!-- 攝像機 -->
+    <section class="page-sec" id="p-cameras">
+      <h2 class="page"><span data-i18n="攝像機">攝像機</span></h2>
+      <p class="sub"><span data-i18n="首次收到事件時自動建立，可另行設定自訂名稱。">首次收到事件時自動建立，可另行設定自訂名稱。</span></p>
+      <div class="card"><div id="camlist"></div></div>
+    </section>
+
+    <!-- 現場機 / 上行同步 -->
+    <section class="page-sec" id="p-edge">
+      <h2 class="page" id="edgeTitle"><span data-i18n="現場機">現場機</span></h2>
+      <p class="sub" id="edgeSub"></p>
+      <div id="edgeBody"></div>
+    </section>
+
+    <!-- 即時畫面 -->
+    <section class="page-sec" id="p-live">
+      <h2 class="page"><span data-i18n="即時畫面">即時畫面</span></h2>
+      <p class="sub"><span data-i18n="畫面由分析主機直接傳送到你的瀏覽器，不經平台轉存。閒置五分鐘會自動關閉。">畫面由分析主機直接傳送到你的瀏覽器，不經平台轉存。閒置五分鐘會自動關閉。</span></p>
+      <div id="liveBody"></div>
+    </section>
+
+    <!-- 客戶與用戶 -->
+    <section class="page-sec" id="p-users">
+      <h2 class="page"><span data-i18n="客戶與用戶">客戶與用戶</span></h2>
+      <p class="sub"><span data-i18n="每個用戶都必須綁定一個客戶。綁定之後，該用戶只會看到自己客戶的場地、設備與事件。">每個用戶都必須綁定一個客戶。綁定之後，該用戶只會看到自己客戶的場地、設備與事件。</span></p>
+      <div id="usersBody"></div>
+    </section>
+
+    <!-- 接收日誌 -->
+    <section class="page-sec" id="p-ingestlog">
+      <h2 class="page"><span data-i18n="接收日誌">接收日誌</span></h2>
+      <p class="sub"><span data-i18n="完整的原始 Header 與 Body，用於核對原廠實際送出的內容。">完整的原始 Header 與 Body，用於核對原廠實際送出的內容。</span></p>
+      <div class="filters">
+        <div class="field"><label><span data-i18n="通道">通道</span></label><select id="lgChan">
+          <option value="" data-i18n="全部">全部</option><option value="events" data-i18n="消息">消息</option>
+          <option value="files" data-i18n="檔案">檔案</option><option value="test" data-i18n="測試">測試</option></select></div>
+        <div class="field"><label><span data-i18n="只看解析失敗">只看解析失敗</span></label><select id="lgErr">
+          <option value="0" data-i18n="否">否</option><option value="1" data-i18n="是">是</option></select></div>
+        <button class="btn" onclick="loadLog()"><span data-i18n="重新載入">重新載入</span></button>
+      </div>
+      <div class="card"><div id="loglist"></div></div>
+    </section>
+    <section class="page-sec" id="p-privacy">
+      <h2 class="page" data-i18n="人臉馬賽克">人臉馬賽克</h2>
+      <p class="sub" data-i18n="按客戶設定圖片及事件影片的人臉遮罩。">按客戶設定圖片及事件影片的人臉遮罩。</p>
+      <div class="field" id="fpTenantField" style="max-width:420px" hidden><label for="fpTenant" data-i18n="客戶">客戶</label><select id="fpTenant" onchange="faceTenantChanged()"></select></div>
+      <div class="fp-card">
+        <div class="fp-head"><div class="fp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/><rect x="7" y="5" width="10" height="14" rx="5"/><path d="M9.5 10h.01m5 0h.01M10 14c1.3 1 2.7 1 4 0"/></svg></div><div class="fp-heading"><h3 data-i18n="人臉馬賽克">人臉馬賽克</h3><p data-i18n="柔化人臉，保留其餘畫面。">柔化人臉，保留其餘畫面。</p></div><span class="fp-pill" data-i18n="客戶共用設定">客戶共用設定</span></div>
+        <div class="fp-row"><div><strong data-i18n="圖片人臉馬賽克">圖片人臉馬賽克</strong><p data-i18n="套用到此客戶的平台圖片、Telegram 圖片及 Excel 報表。">套用到此客戶的平台圖片、Telegram 圖片及 Excel 報表。</p></div><div class="fp-control"><span class="fp-state" id="fpImageState"></span><label class="fp-switch"><input id="fpImages" type="checkbox" onchange="faceDraftChanged()" aria-label="圖片人臉馬賽克" data-i18n-aria-label="圖片人臉馬賽克" disabled><span aria-hidden="true"></span></label></div></div>
+        <div class="fp-row"><div><strong data-i18n="影片人臉馬賽克">影片人臉馬賽克</strong><p data-i18n="套用到此客戶的事件影片播放及下載；在本機逐格處理人臉。">套用到此客戶的事件影片播放及下載；在本機逐格處理人臉。</p></div><div class="fp-control"><span class="fp-state" id="fpVideoState"></span><label class="fp-switch"><input id="fpVideos" type="checkbox" onchange="faceDraftChanged()" aria-label="影片人臉馬賽克" data-i18n-aria-label="影片人臉馬賽克" disabled><span aria-hidden="true"></span></label></div></div>
+        <div class="fp-runtime" id="fpRuntime" hidden><span id="fpRuntimeMessage"></span><code>python3 tools/install_face_privacy.py</code><span data-i18n="影片處理另需 FFmpeg；安裝後重新啟動平台。">影片處理另需 FFmpeg；安裝後重新啟動平台。</span></div>
+        <p class="fp-readonly" id="fpReadonly" hidden data-i18n="你可以檢視設定；修改需管理員或獲授權帳戶。">你可以檢視設定；修改需管理員或獲授權帳戶。</p>
+        <div class="fp-footer"><p class="fp-note" data-i18n="開關只影響之後的新記錄；每宗事件保留接收時的設定，歷史圖片及影片不會隨開關改變。">開關只影響之後的新記錄；每宗事件保留接收時的設定，歷史圖片及影片不會隨開關改變。</p><button class="btn fp-save" id="fpSave" onclick="saveFacePrivacy()" disabled data-i18n="儲存設定">儲存設定</button></div>
+        <p class="fp-note" style="margin-top:14px" data-i18n="新記錄啟用遮臉後，處理失敗不會退回原件；既有歷史記錄保持原來的顯示及下載方式。">新記錄啟用遮臉後，處理失敗不會退回原件；既有歷史記錄保持原來的顯示及下載方式。</p>
+        <p class="fp-note" style="margin-top:6px" data-i18n="自動偵測可能漏掉遠處或側面人臉；此設定不套用到四畫面即時視頻。">自動偵測可能漏掉遠處或側面人臉；此設定不套用到四畫面即時視頻。</p>
+        <div class="fp-message" id="fpError" role="status" aria-live="polite"></div><button class="btn mini" id="fpReload" onclick="loadFaceSettings(faceTenantId())" hidden data-i18n="重新載入設定">重新載入設定</button>
+      </div>
+    </section>
+    <style>#mmTenantField[hidden]{display:none!important}#mmClear{width:16px;height:16px;flex:none}#p-minimax .fp-footer{justify-content:flex-start;gap:12px}</style>
+    <section class="page-sec" id="p-minimax">
+      <h2 class="page" data-i18n="AI圖片分析">AI圖片分析</h2>
+      <p class="sub" data-i18n="與 AIBox 相同的圖片分析接口；分析文字與本機人臉馬賽克是獨立功能。">與 AIBox 相同的圖片分析接口；分析文字與本機人臉馬賽克是獨立功能。</p>
+      <div class="field" id="mmTenantField" style="max-width:420px"><label for="mmTenant" data-i18n="客戶">客戶</label><select id="mmTenant" onchange="loadMinimaxSettings(Number(this.value))"></select></div>
+      <div class="fp-card">
+        <h3 data-i18n="AI圖片分析">AI圖片分析</h3>
+        <p class="fp-note" data-i18n="只分析啟用後收到的新事件圖片，分別保存繁體中文及英文結果，不改寫原始描述或歷史記錄。">只分析啟用後收到的新事件圖片，分別保存繁體中文及英文結果，不改寫原始描述或歷史記錄。</p>
+        <div class="filters" style="margin-top:20px">
+          <div class="field" style="flex:1;min-width:220px"><label for="mmKey">API Key</label><input id="mmKey" type="password" autocomplete="new-password" placeholder="留空保留已設定金鑰" data-i18n-placeholder="留空保留已設定金鑰" oninput="minimaxDraftChanged()"></div>
+          <div class="field" style="flex:1;min-width:220px"><label for="mmRegion" data-i18n="地區">地區</label><select id="mmRegion" onchange="minimaxDraftChanged()"><option value="https://api.minimax.io/v1">Global (api.minimax.io)</option><option value="https://api.minimaxi.com/v1" data-i18n="中國大陸 (api.minimaxi.com)">中國大陸 (api.minimaxi.com)</option></select></div>
+        </div>
+        <div class="field"><label for="mmModel" data-i18n="視覺模型">視覺模型</label><select id="mmModel" onchange="minimaxDraftChanged()"><option>MiniMax-M3</option><option>MiniMax-M3.1-Flash</option></select></div>
+        <div class="fp-row" style="margin-top:20px"><div><strong data-i18n="開啟圖片分析">開啟圖片分析</strong><p data-i18n="新事件圖片會送往所選地區的 MiniMax 服務，按帳戶方案計費。">新事件圖片會送往所選地區的 MiniMax 服務，按帳戶方案計費。</p></div><div class="fp-control"><span class="fp-state" id="mmEnabledState"></span><label class="fp-switch"><input type="checkbox" id="mmEnabled" aria-label="開啟圖片分析" data-i18n-aria-label="開啟圖片分析" onchange="minimaxDraftChanged()"><span aria-hidden="true"></span></label></div></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input id="mmClear" type="checkbox" onchange="minimaxDraftChanged()"><span data-i18n="清除已儲存的 API Key">清除已儲存的 API Key</span></label>
+        <p class="fp-note" id="mmKeyState"></p>
+        <p class="fp-note" data-i18n="啟用圖片遮臉的事件只會傳送遮臉副本；本機遮臉未就緒時不會傳送原圖。">啟用圖片遮臉的事件只會傳送遮臉副本；本機遮臉未就緒時不會傳送原圖。</p>
+        <p class="fp-note" data-i18n="測試連線只傳送測試色塊，不使用歷史事件圖片。請先儲存設定再測試。">測試連線只傳送測試色塊，不使用歷史事件圖片。請先儲存設定再測試。</p>
+        <div class="fp-footer"><button class="btn fp-save" id="mmSave" onclick="saveMinimaxSettings()" disabled data-i18n="儲存設定">儲存設定</button><button class="btn" id="mmTest" onclick="testMinimaxConnection()" disabled data-i18n="測試連線">測試連線</button></div>
+        <p id="mmMessage" class="fp-message" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="page-sec" id="p-notifications">
+      <h2 class="page"><span data-i18n="通知設定">通知設定</span></h2>
+      <p class="sub"><span data-i18n="Email 與 Telegram 均支援事件圖片及文字，並按客戶獨立設定；不發送影片。">Email 與 Telegram 均支援事件圖片及文字，並按客戶獨立設定；不發送影片。</span></p>
+      <div class="field" style="max-width:420px"><label for="ntTenant"><span data-i18n="客戶">客戶</span></label>
+        <select id="ntTenant" onchange="loadNotificationSettings()"></select></div>
+      <div id="ntSettings"></div>
+      <div class="card" style="margin-top:20px;overflow:auto">
+        <h3><span data-i18n="發送紀錄">發送紀錄</span></h3>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn" onclick="loadNotificationLogs()"><span data-i18n="重新整理紀錄">重新整理紀錄</span></button>
+          <button class="btn" id="ntPrev" onclick="ntOffset=Math.max(0,ntOffset-50);loadNotificationLogs()"><span data-i18n="上一頁">上一頁</span></button>
+          <button class="btn" id="ntNext" onclick="ntOffset+=50;loadNotificationLogs()"><span data-i18n="下一頁">下一頁</span></button>
+        </div>
+        <div id="ntLogs"><span data-i18n="請先選擇客戶。">請先選擇客戶。</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="fp-modal" id="facePermissionsModal" hidden><div class="fp-dialog" role="dialog" aria-modal="true" aria-labelledby="fpPermissionTitle"><div class="fp-dialog-head"><h3 id="fpPermissionTitle" data-i18n="功能權限">功能權限</h3><button class="fp-close" onclick="closeFacePermissions()" aria-label="關閉" data-i18n-aria-label="關閉">×</button></div><p class="fp-note" id="fpPermissionAccount" style="margin-top:12px"></p><div class="fp-permissions"><label class="fp-permission"><input id="fpUserLive" type="checkbox"><span><strong data-i18n="即時畫面">即時畫面</strong><small data-i18n="允許查看已授權客戶的即時畫面。">允許查看已授權客戶的即時畫面。</small></span></label><label class="fp-permission"><input id="fpUserFace" type="checkbox"><span><strong data-i18n="人臉馬賽克">人臉馬賽克</strong><small data-i18n="控制此客戶之後新記錄的圖片及影片人臉遮罩設定。">控制此客戶之後新記錄的圖片及影片人臉遮罩設定。</small></span></label><label class="fp-permission"><input id="fpUserMinimax" type="checkbox"><span><strong data-i18n="AI圖片分析">AI圖片分析</strong><small data-i18n="設定此客戶的新事件圖片分析服務。">設定此客戶的新事件圖片分析服務。</small></span></label></div><p class="fp-note" id="fpPermissionRoleNote"></p><div class="fp-message" id="fpPermissionError" role="status"></div><div class="fp-dialog-actions"><button class="btn" onclick="closeFacePermissions()" data-i18n="取消">取消</button><button class="btn fp-save" id="fpPermissionSave" onclick="saveFacePermissions()" data-i18n="儲存設定">儲存設定</button></div></div></div>
+<script>
+
+const tr = (key, values) => VisionI18n.t(key, values);
+VisionI18n.configureEventTranslations('/api/v1/events/english');
+const $ = s => document.querySelector(s);
+let ME = null, EVENTS = [], SEL = null, DEVICES = [], ES = null, CUR_VIDEO = null;
+let CUR_MEDIA = null, DETAIL_EVENT = null, DETAIL_DATA = null;
+let detailGeneration = 0, listGeneration = 0, detailAbort = null;
+let playbackPoll = null, playbackAbort = null, playbackWatchdog = null, playbackRetryTimer = null, playbackGeneration = 0;
+let playbackNotice = '', playbackResume = false, playbackBusy = false, playbackRetryAt = 0;
+let PICKED = new Set(), LAST_PICK = null;      // 事件多選（只限管理員）
+function canDelete() {
+  return !!(ME && (ME.role === 'super_admin' || ME.role === 'customer_admin' || ME.role === 'support'));
+}
+
+/* ---------------- API ---------------- */
+async function api(path, opt = {}) {
+  const r = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt));
+  if (r.status === 401) { showLogin(); throw new Error(tr("未登入")); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const err = new Error(j.detail || ('HTTP ' + r.status)); err.status = r.status; throw err; }
+  return j;
+}
+function toast(msg) {
+  const d = document.createElement('div');
+  d.className = 'toast'; VisionI18n.setText(d, () => VisionI18n.error(msg));
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 4000);
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmt(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function ago(iso) {
+  if (!iso) return tr("從未");
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return Math.max(0, Math.round(s)) + tr(" 秒前");
+  if (s < 3600) return Math.round(s / 60) + tr(" 分鐘前");
+  if (s < 86400) return Math.round(s / 3600) + tr(" 小時前");
+  return Math.round(s / 86400) + tr(" 日前");
+}
+
+function size(b) {
+  b = b || 0;
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(0) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+/* ---------------- 登入 ---------------- */
+async function doLogin(e) {
+  e.preventDefault();
+  VisionI18n.setText($('#lerr'), () => '');
+  try {
+    const j = await api('/api/v1/auth/login', { method: 'POST',
+      body: JSON.stringify({ username: $('#lu').value, password: $('#lp').value }) });
+    await boot();
+    if (j.user.must_change_password) {
+      toast(tr("請先更改密碼"));
+      myPw();
+    }
+  } catch (err) { VisionI18n.setText($('#lerr'), () => VisionI18n.error(err.message)); }
+}
+async function doLogout() {
+  await fetch('/api/v1/auth/logout', { method: 'POST' });
+  if (ES) ES.close();
+  showLogin();
+}
+function showLogin() {
+  resetFacePrivacy();
+  resetMinimax();
+  resetReports();
+  resetNotifications();
+  disposeEventPlayer();
+  if (detailAbort) detailAbort.abort();
+  detailGeneration++; DETAIL_EVENT = null; DETAIL_DATA = null; SEL = null;
+  $('#login').style.display = 'grid';
+  $('#shell').classList.remove('on');
+  if (ES) { ES.close(); ES = null; }
+}
+
+/* ---------------- 啟動 ---------------- */
+async function boot() {
+  try { ME = await api('/api/v1/me'); } catch { return showLogin(); }
+  $('#login').style.display = 'none';
+  $('#shell').classList.add('on');
+  VisionI18n.setText($('#whoami'), () => (ME.display_name || ME.username) + '（' + VisionI18n.role(ME.role) + '）');
+  $('#navLive').style.display = ME.can_view_live ? '' : 'none';
+  $('#navNotifications').style.display = ['super_admin','customer_admin'].includes(ME.role) ? '' : 'none';
+  $('#navPrivacy').style.display = canSeeFacePrivacy() ? '' : 'none';
+  $('#navMinimax').style.display = canSeeMinimax() ? '' : 'none';
+  await loadDevices();
+  await refreshOverview();
+  await loadEvents();
+  const initialPage = location.hash.slice(1);
+  if (/^[a-z]+$/.test(initialPage) && $('#p-' + initialPage)) go(initialPage);
+  const eventId = new URLSearchParams(location.search).get('event');
+  if (eventId && /^\d+$/.test(eventId)) { go('events'); await openEvent(Number(eventId)); }
+  connectStream();
+  setInterval(refreshOverview, 30000);
+}
+function connectStream() {
+  if (ES) ES.close();
+  ES = new EventSource('/api/v1/stream');
+  ES.onopen = () => { $('#sseDot').className = 'dot on'; VisionI18n.setText($('#sseTxt'), () => tr("即時連線正常")); };
+  ES.onerror = () => { $('#sseDot').className = 'dot bad'; VisionI18n.setText($('#sseTxt'), () => tr("即時連線中斷")); };
+  ES.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.type === 'privacy.changed') { facePolicyChanged(m); return; }
+    if (m.type === 'privacy.settings.changed') { facePolicyChanged(m); return; }
+    if (m.type === 'event.translated') { VisionI18n.refreshEventTranslations(m.data?.event_id); return; }
+    if (m.type === 'video.playback.ready' || m.type === 'video.playback.failed') {
+      if (m.data?.event_id === SEL && m.data?.media_id === CUR_MEDIA?.id) refreshSelectedPlayback();
+      return;
+    }
+    if (m.type === 'device.offline') toast(tr("分析主機離線：") + (m.data.name || m.data.ai_server_id));
+    if (m.type === 'device.online') toast(tr("分析主機恢復連線"));
+    if (m.type === 'event.deleted' && m.data && (m.data.event_ids || []).includes(SEL)) SEL = null;
+    if (m.type.startsWith('event.') || m.type === 'media.ready') scheduleReload();
+  };
+}
+let reloadTimer = null;
+function scheduleReload() {
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => { loadEvents(true); refreshOverview(); }, 700);
+}
+
+/* ---------------- 導覽 ---------------- */
+document.querySelectorAll('a.nav').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault(); go(a.dataset.p);
+}));
+function go(p) {
+  if (p !== 'live') clearLive();
+  if (p !== 'reports') stopReportPolling();
+  document.querySelectorAll('a.nav').forEach(a => a.classList.toggle('on', a.dataset.p === p));
+  document.querySelectorAll('.page-sec').forEach(s => s.classList.toggle('on', s.id === 'p-' + p));
+  location.hash = p;
+  VisionI18n.refreshEventTranslations();
+  if (p === 'cameras') loadCameras();
+  if (p === 'ingestlog') loadLog();
+  if (p === 'edge') loadEdge();
+  if (p === 'users') loadUsers();
+  if (p === 'live') loadLive();
+  if (p === 'devices') loadDevices();
+  if (p === 'notifications') loadNotifications();
+  if (p === 'reports') loadReports();
+  if (p === 'privacy') loadFacePrivacy();
+  if (p === 'minimax') loadMinimax();
+}
+
+/* ---------------- 客戶共用人臉遮罩 ---------------- */
+const FACE = {options:null,settings:null,generation:0,saveGeneration:0,abort:null,loading:false,saving:false};
+let FACE_USERS = [], FACE_PERMISSION_USER = null, facePermissionGeneration = 0, facePermissionFocus = null;
+const FACE_REVISIONS = new Map();
+function canSeeFacePrivacy() {return !!(ME && (ME.is_super || ['super_admin','support','customer_admin'].includes(ME.role) || ME.can_manage_face_privacy || ME.face_privacy_access));}
+function faceTenantId() {return Number($('#fpTenant').value || FACE.settings?.tenant_id || FACE.options?.default_tenant_id || ME?.tenant_id || 0);}
+function resetFacePrivacy() {
+  FACE.generation++;FACE.saveGeneration++;FACE.abort?.abort();FACE.abort=null;FACE.options=null;FACE.settings=null;FACE.loading=false;FACE.saving=false;
+  $('#fpTenant').replaceChildren();$('#fpTenantField').hidden=true;$('#fpImages').checked=false;$('#fpVideos').checked=false;$('#fpRuntime').hidden=true;$('#fpReadonly').hidden=true;$('#fpReload').hidden=true;$('#fpError').textContent='';
+  closeFacePermissions();FACE_USERS=[];FACE_REVISIONS.clear();disposeSnapshotPrivacy();faceDraftChanged();
+}
+function faceError(message='') {VisionI18n.setText($('#fpError'),()=>VisionI18n.error(message));}
+function faceDraftChanged() {
+  const s=FACE.settings,dirty=!!s && ($('#fpImages').checked!==!!s.image_enabled || $('#fpVideos').checked!==!!s.video_enabled);
+  for(const [input,status,saved] of [['#fpImages','#fpImageState',s?.image_enabled],['#fpVideos','#fpVideoState',s?.video_enabled]]){
+    const on=$(input).checked,changed=!!s && on!==!!saved;
+    $(input).disabled=FACE.loading||FACE.saving||!s?.can_edit;
+    $(status).className='fp-state'+(changed?' dirty':on?' on':'');
+    VisionI18n.setText($(status),()=>tr(changed?'尚未儲存':on?'已開啟':'已關閉'));
+  }
+  $('#fpSave').disabled=!dirty||FACE.loading||FACE.saving||!s?.can_edit;
+  VisionI18n.setText($('#fpSave'),()=>tr(FACE.saving?'儲存中…':'儲存設定'));
+}
+async function loadFacePrivacy() {
+  if(!canSeeFacePrivacy()){faceError('沒有操作權限');return;}
+  if(FACE.settings || FACE.loading)return;
+  const generation=++FACE.generation;FACE.abort?.abort();FACE.abort=new AbortController();FACE.loading=true;faceDraftChanged();faceError();
+  try{
+    const options=await api('/api/v1/face-privacy/options',{signal:FACE.abort.signal});
+    if(generation!==FACE.generation)return;
+    FACE.options=options;$('#fpTenantField').hidden=!options.can_pick_tenant;
+    VisionI18n.setHTML($('#fpTenant'),(options.tenants||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''));
+    $('#fpTenant').value=String(options.default_tenant_id||options.tenants?.[0]?.id||'');
+    FACE.loading=false;await loadFaceSettings(faceTenantId());
+  }catch(e){if(generation===FACE.generation&&e.name!=='AbortError'){FACE.loading=false;FACE.settings=null;faceError(e.message);$('#fpReload').hidden=false;faceDraftChanged();}}
+}
+async function loadFaceSettings(tenantId) {
+  if(!FACE.options){FACE.settings=null;return loadFacePrivacy();}
+  const generation=++FACE.generation;FACE.abort?.abort();FACE.abort=new AbortController();FACE.loading=true;FACE.settings=null;$('#fpImages').checked=false;$('#fpVideos').checked=false;$('#fpRuntime').hidden=true;$('#fpReadonly').hidden=true;$('#fpReload').hidden=true;faceError();faceDraftChanged();
+  try{
+    const data=await api('/api/v1/face-privacy?tenant_id='+encodeURIComponent(tenantId),{signal:FACE.abort.signal});
+    if(generation!==FACE.generation || tenantId!==faceTenantId())return;
+    FACE.settings=data;$('#fpImages').checked=!!data.image_enabled;$('#fpVideos').checked=!!data.video_enabled;
+    $('#fpReadonly').hidden=!!data.can_edit;
+    const runtime=data.runtime||{};$('#fpRuntime').hidden=runtime.ready!==false && runtime.video_ready!==false;
+    VisionI18n.setText($('#fpRuntimeMessage'),()=>tr(runtime.ready===false?'遮臉服務尚未就緒，請完成本機安裝。':'影片遮臉另需 FFmpeg，請完成影片工具設定。'));
+  }catch(e){if(generation===FACE.generation&&e.name!=='AbortError'){faceError(e.message);$('#fpReload').hidden=false;}}
+  finally{if(generation===FACE.generation){FACE.loading=false;faceDraftChanged();}}
+}
+function faceTenantChanged() {FACE.saveGeneration++;FACE.saving=false;loadFaceSettings(faceTenantId());}
+async function saveFacePrivacy() {
+  if(FACE.saving||FACE.loading||!FACE.settings?.can_edit)return;
+  const tenantId=faceTenantId(),generation=++FACE.saveGeneration,settingsGeneration=FACE.generation;
+  const body={tenant_id:tenantId,image_enabled:$('#fpImages').checked,video_enabled:$('#fpVideos').checked,expected_version:FACE.settings.version};
+  FACE.saving=true;faceError();faceDraftChanged();
+  try{
+    const data=await api('/api/v1/face-privacy',{method:'POST',body:JSON.stringify(body)});
+    if(generation!==FACE.saveGeneration||settingsGeneration!==FACE.generation||tenantId!==faceTenantId())return;
+    FACE.settings=data;$('#fpImages').checked=!!data.image_enabled;$('#fpVideos').checked=!!data.video_enabled;$('#fpReload').hidden=true;
+    toast(tr('人臉遮罩設定已儲存。'));facePolicyChanged({tenant_id:tenantId,data:{version:data.version}});
+  }catch(e){if(generation===FACE.saveGeneration&&settingsGeneration===FACE.generation){faceError(e.status===409?'設定已由其他用戶更新。請重新載入後再修改。':e.message);$('#fpReload').hidden=e.status!==409;}}
+  finally{if(generation===FACE.saveGeneration){FACE.saving=false;faceDraftChanged();}}
+}
+function facePolicyChanged(message) {
+  const tid=Number(message.tenant_id||message.data?.tenant_id||0),version=Number(message.data?.version||message.version||0);
+  if(tid&&FACE_REVISIONS.get(tid)===version)return;
+  if(tid)FACE_REVISIONS.set(tid,version);
+  // Settings apply to future records. Existing media/player URLs are immutable.
+  if(FACE.settings?.tenant_id===tid && Number(FACE.settings.version)!==version && !FACE.saving){faceError('設定已由其他用戶更新。請重新載入後再修改。');$('#fpReload').hidden=false;}
+}
+function openFacePermissions(id,button) {
+  const user=FACE_USERS.find(x=>x.id===id);if(!user)return;
+  FACE_PERMISSION_USER=user;facePermissionGeneration++;facePermissionFocus=button||document.activeElement;
+  const liveImplicit=['super_admin','support'].includes(user.role),faceImplicit=['super_admin','customer_admin'].includes(user.role);
+  $('#fpUserLive').checked=liveImplicit||!!user.can_view_live;$('#fpUserLive').disabled=liveImplicit;
+  $('#fpUserFace').checked=faceImplicit||!!user.face_privacy_access;$('#fpUserFace').disabled=faceImplicit||user.role==='support'||!user.tenant_id;
+  $('#fpUserMinimax').checked=faceImplicit||!!user.minimax_access;$('#fpUserMinimax').disabled=faceImplicit||user.role==='support'||!user.tenant_id;
+  VisionI18n.setText($('#fpPermissionAccount'),()=>tr('設定帳號：{0}',{0:user.display_name||user.username}));
+  VisionI18n.setText($('#fpPermissionRoleNote'),()=>tr('角色既有權限保持有效；一般帳戶預設不獲授遮罩設定權限。'));
+  VisionI18n.setText($('#fpPermissionError'),()=> '');$('#fpPermissionSave').disabled=false;$('#facePermissionsModal').hidden=false;$('#fpPermissionSave').focus();
+}
+function closeFacePermissions() {facePermissionGeneration++;FACE_PERMISSION_USER=null;$('#facePermissionsModal').hidden=true;facePermissionFocus?.focus?.();facePermissionFocus=null;}
+async function saveFacePermissions() {
+  const user=FACE_PERMISSION_USER;if(!user)return;const generation=facePermissionGeneration;
+  const body={};if(!$('#fpUserLive').disabled)body.can_view_live=$('#fpUserLive').checked;if(!$('#fpUserFace').disabled)body.face_privacy_access=$('#fpUserFace').checked;
+  if(!$('#fpUserMinimax').disabled)body.minimax_access=$('#fpUserMinimax').checked;
+  $('#fpPermissionSave').disabled=true;
+  try{await api('/api/v1/users/'+user.id,{method:'PATCH',body:JSON.stringify(body)});if(generation!==facePermissionGeneration)return;closeFacePermissions();loadUsers();}
+  catch(e){if(generation===facePermissionGeneration){VisionI18n.setText($('#fpPermissionError'),()=>VisionI18n.error(e.message));$('#fpPermissionSave').disabled=false;}}
+}
+document.addEventListener('keydown',e=>{
+  if($('#facePermissionsModal').hidden)return;
+  if(e.key==='Escape'){closeFacePermissions();return;}
+  if(e.key==='Tab'){
+    const nodes=[...$('#facePermissionsModal').querySelectorAll('button,input')].filter(x=>!x.disabled&&x.getClientRects().length),first=nodes[0],last=nodes.at(-1);
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+  }
+});
+$('#facePermissionsModal').addEventListener('click',e=>{if(e.target===$('#facePermissionsModal'))closeFacePermissions();});
+window.addEventListener('visioncore:languagechange',faceDraftChanged);
+
+/* ---------------- AI圖片分析 ---------------- */
+const MM={options:null,settings:null,generation:0,abort:null,busy:false};
+function canSeeMinimax(){return !!(ME&&(ME.is_super||['super_admin','support','customer_admin'].includes(ME.role)||ME.can_manage_minimax||ME.minimax_access));}
+function resetMinimax(){MM.abort?.abort();MM.generation++;MM.options=null;MM.settings=null;MM.busy=false;$('#mmKey').value='';$('#mmTenant').replaceChildren();$('#mmEnabled').checked=false;$('#mmClear').checked=false;$('#mmRegion').value='https://api.minimax.io/v1';$('#mmModel').value='MiniMax-M3';VisionI18n.setText($('#mmKeyState'),()=> '');VisionI18n.setText($('#mmMessage'),()=> '');minimaxDraftChanged();}
+function minimaxBody(){return {tenant_id:Number($('#mmTenant').value),enabled:$('#mmEnabled').checked,api_key:$('#mmKey').value.trim(),clear_key:$('#mmClear').checked,base_url:$('#mmRegion').value,model:$('#mmModel').value,expected_version:MM.settings?.version};}
+function minimaxDraftChanged(){
+  const s=MM.settings,b=s?minimaxBody():null,dirty=!!s&&(b.enabled!==s.enabled||b.base_url!==s.base_url||b.model!==s.model||!!b.api_key||b.clear_key);
+  const editable=!!s&&s.can_edit;
+  $('#mmEnabledState').className='fp-state'+(dirty?' dirty':$('#mmEnabled').checked?' on':'');VisionI18n.setText($('#mmEnabledState'),()=>tr(dirty?'尚未儲存':$('#mmEnabled').checked?'已開啟':'已關閉'));
+  for(const id of ['#mmKey','#mmRegion','#mmModel','#mmEnabled','#mmClear'])$(id).disabled=!editable||MM.busy;
+  $('#mmSave').disabled=!editable||MM.busy||!dirty;$('#mmTest').disabled=!editable||MM.busy||dirty||!s?.api_key_set;
+}
+async function loadMinimax(){
+  if(!canSeeMinimax())return;
+  if(MM.options&&MM.settings)return;
+  MM.abort?.abort();MM.abort=new AbortController();const generation=++MM.generation;
+  try{
+    const options=await api('/api/v1/minimax/options',{signal:MM.abort.signal});if(generation!==MM.generation||!ME)return;
+    MM.options=options;VisionI18n.setHTML($('#mmTenant'),options.tenants.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''));
+    $('#mmTenantField').hidden=!options.can_pick_tenant;$('#mmTenant').value=String(options.default_tenant_id);await loadMinimaxSettings(options.default_tenant_id);
+  }catch(e){if(generation===MM.generation&&e.name!=='AbortError')VisionI18n.setText($('#mmMessage'),()=>VisionI18n.error(e.message));}
+}
+async function loadMinimaxSettings(id){
+  MM.abort?.abort();MM.abort=new AbortController();const generation=++MM.generation;MM.settings=null;MM.busy=false;$('#mmKey').value='';$('#mmClear').checked=false;minimaxDraftChanged();VisionI18n.setText($('#mmMessage'),()=> '');
+  try{
+    const s=await api('/api/v1/minimax?tenant_id='+encodeURIComponent(id),{signal:MM.abort.signal});if(generation!==MM.generation||!ME)return;
+    MM.settings=s;$('#mmEnabled').checked=s.enabled;$('#mmRegion').value=s.base_url;$('#mmModel').value=s.model;
+    VisionI18n.setText($('#mmKeyState'),()=>tr(s.api_key_set?'API Key 已設定；留空可保留。':'尚未設定 API Key。'));minimaxDraftChanged();
+  }catch(e){if(generation===MM.generation&&e.name!=='AbortError')VisionI18n.setText($('#mmMessage'),()=>VisionI18n.error(e.message));}
+}
+async function saveMinimaxSettings(){
+  if(MM.busy||!MM.settings?.can_edit)return;const body=minimaxBody(),generation=MM.generation;MM.busy=true;minimaxDraftChanged();
+  try{
+    const s=await api('/api/v1/minimax',{method:'POST',body:JSON.stringify(body)});if(generation!==MM.generation||!ME)return;
+    MM.settings=s;$('#mmKey').value='';$('#mmClear').checked=false;VisionI18n.setText($('#mmMessage'),()=>tr('MiniMax 設定已儲存，只會套用於新事件。'));
+    VisionI18n.setText($('#mmKeyState'),()=>tr(s.api_key_set?'API Key 已設定；留空可保留。':'尚未設定 API Key。'));
+  }catch(e){if(generation===MM.generation)VisionI18n.setText($('#mmMessage'),()=>VisionI18n.error(e.message));}
+  finally{if(generation===MM.generation){MM.busy=false;minimaxDraftChanged();}}
+}
+async function testMinimaxConnection(){
+  if(MM.busy||$('#mmTest').disabled)return;const generation=MM.generation;MM.busy=true;minimaxDraftChanged();VisionI18n.setText($('#mmMessage'),()=>tr('正在測試 MiniMax 圖片接口…'));
+  try{
+    const result=await api('/api/v1/minimax/test?tenant_id='+encodeURIComponent(MM.settings.tenant_id)+'&expected_version='+encodeURIComponent(MM.settings.version),{method:'POST'});
+    if(generation!==MM.generation||!ME)return;
+    VisionI18n.setText($('#mmMessage'),()=>tr('MiniMax 圖片接口連線成功。')+' '+(VisionI18n.language==='en'?result.analysis.en:result.analysis.zh));
+  }catch(e){if(generation===MM.generation)VisionI18n.setText($('#mmMessage'),()=>VisionI18n.error(e.message));}
+  finally{if(generation===MM.generation){MM.busy=false;minimaxDraftChanged();}}
+}
+
+/* ---------------- 報表中心 ---------------- */
+const REPORT = {options:null,loading:false,creating:false,preview:null,jobs:[],generation:0,optionsGeneration:0,historyGeneration:0,creationGeneration:0,previewAbort:null,optionsAbort:null,historyAbort:null,poll:null};
+function reportLabel(key) { return `<span data-i18n="${esc(key)}">${esc(tr(key))}</span>`; }
+function reportNumber(value) { const n=Number(value); return Number.isFinite(n)?Math.max(0,Math.round(n)):0; }
+function reportTenantId() { return Number($('#rpTenant').value || REPORT.options?.defaults?.tenant_id || 0); }
+function reportTime(iso, utc=false) {
+  if (!iso) return '—';
+  if (!utc) return String(iso).replace('T',' ').replace(/(?:\+08:00|Z)$/,'').slice(0,19);
+  const d=new Date(iso); if(isNaN(d))return String(iso);
+  return new Date(d.getTime()+8*3600000).toISOString().slice(0,19).replace('T',' ');
+}
+function reportError(message) {
+  const text=String(message || '');
+  const patterns=[
+    [/^日期範圍須為 1 至 (\d+) 天$/, '日期範圍須為 1 至 {0} 天'],
+    [/^符合[條条]件的事件超過 (\d+) 筆，請縮短日期或增加篩選條件$/, '符合條件的事件超過 {0} 筆，請縮短日期或增加篩選條件'],
+    [/^附圖事件超過 (\d+) 筆，請縮短範圍或取消附圖$/, '附圖事件超過 {0} 筆，請縮短範圍或取消附圖']
+  ];
+  for(const [pattern,key] of patterns){const m=text.match(pattern);if(m)return tr(key,{0:m[1]});}
+  return VisionI18n.error(text);
+}
+function setReportError(selector,message='') { VisionI18n.setText($(selector),()=>reportError(message)); }
+function stopReportPolling() { clearTimeout(REPORT.poll); REPORT.poll=null; }
+function resetReports() {
+  stopReportPolling();
+  for(const controller of [REPORT.previewAbort,REPORT.optionsAbort,REPORT.historyAbort])controller?.abort();
+  REPORT.generation++;REPORT.optionsGeneration++;REPORT.historyGeneration++;REPORT.creationGeneration++;
+  REPORT.options=null;REPORT.loading=false;REPORT.creating=false;REPORT.preview=null;REPORT.jobs=[];
+  $('#rpPreview').hidden=true;$('#rpPreviewIntro').hidden=false;
+  for(const selector of ['#rpScope','#rpPreviewPeriod','#rpKpis','#rpComparison','#rpTypes','#rpTrend','#rpPoints','#rpDays','#rpEvents','#rpLimits'])VisionI18n.setHTML($(selector),'');
+  for(const selector of ['#rpTenant','#rpDevice','#rpCamera','#rpType'])VisionI18n.setHTML($(selector),'');
+  $('#rpStart').value='';$('#rpEnd').value='';$('#rpPreset').value='custom';$('#rpBasis').value='recorded';$('#rpReview').value='all';$('#rpImages').checked=true;
+  $('#rpTenantField').hidden=true;
+  VisionI18n.setText($('#rpPreviewIntro'),()=>tr('選擇篩選條件後，按「預覽報表」查看統計。'));
+  VisionI18n.setHTML($('#rpHistory'),`<div class="empty-state">${reportLabel('載入中…')}</div>`);
+  setReportError('#rpError');setReportError('#rpHistoryError');
+  $('#rpPreviewBtn').disabled=true;$('#rpExportBtn').disabled=true;
+}
+function reportButtons() {
+  const disabled=!REPORT.options || REPORT.loading || !reportTenantId();
+  $('#rpPreviewBtn').disabled=disabled;
+  $('#rpExportBtn').disabled=disabled || REPORT.creating;
+}
+function reportSelect(selector,items,allKey,selected='') {
+  const node=$(selector);
+  VisionI18n.setHTML(node,(allKey?`<option value="">${esc(tr(allKey))}</option>`:'')+items.map(x=>`<option value="${esc(x.value)}">${esc(x.label)}</option>`).join(''));
+  node.value=String(selected??'');
+  if(node.selectedIndex<0)node.selectedIndex=0;
+}
+function reportDependentOptions(reset=false) {
+  const data=REPORT.options;if(!data)return;
+  const tid=reportTenantId();
+  const selected=reset?'':$('#rpDevice').value;
+  reportSelect('#rpDevice',(data.devices||[]).filter(x=>Number(x.tenant_id)===tid).map(x=>({value:x.id,label:x.name||('#'+x.id)})),'全部裝置',selected);
+  reportCameraOptions(reset);
+  reportTypeOptions(reset);
+}
+function reportCameraOptions(reset=false) {
+  const tid=reportTenantId(),device=$('#rpDevice').value;
+  const cameras=(REPORT.options?.cameras||[]).filter(x=>Number(x.tenant_id)===tid && (!device || Number(x.ai_server_id)===Number(device)));
+  reportSelect('#rpCamera',cameras.map(x=>({value:x.id,label:x.name||x.display_name||x.source_name||('#'+x.id)})),'全部點位',reset?'':$('#rpCamera').value);
+}
+function reportTypeOptions(reset=false) {
+  reportSelect('#rpType',(REPORT.options?.event_types||[]).map(x=>({value:x,label:VisionI18n.eventType(x)})),'全部類型',reset?'':$('#rpType').value);
+}
+async function loadReports() {
+  if(REPORT.loading)return;
+  if(REPORT.options){await loadReportHistory();return;}
+  await loadReportOptions();
+}
+async function loadReportOptions(tenantId=null,preserve=false) {
+  REPORT.optionsAbort?.abort();REPORT.optionsAbort=new AbortController();
+  const generation=++REPORT.optionsGeneration;
+  REPORT.loading=true;reportButtons();setReportError('#rpError');
+  try{
+    const data=await api('/api/v1/reports/options'+(tenantId?'?tenant_id='+encodeURIComponent(tenantId):''),{signal:REPORT.optionsAbort.signal});
+    if(generation!==REPORT.optionsGeneration || !ME)return;
+    REPORT.options=data;
+    const selected=tenantId||data.defaults?.tenant_id;
+    reportSelect('#rpTenant',(data.tenants||[]).map(x=>({value:x.id,label:x.name})),null,selected);
+    $('#rpTenantField').hidden=!(ME.is_super || ['super_admin','support'].includes(ME.role));
+    if(!preserve){
+      $('#rpStart').value=data.defaults?.start_date||'';$('#rpEnd').value=data.defaults?.end_date||'';
+      $('#rpBasis').value=data.defaults?.time_basis||'recorded';$('#rpReview').value=data.defaults?.review_status||'all';
+      $('#rpImages').checked=data.defaults?.include_images!==false;$('#rpPreset').value='custom';
+    }
+    reportDependentOptions(true);
+    const limits=data.limits||{};
+    VisionI18n.setText($('#rpLimits'),()=>tr('每次最多 {0} 天、{1} 宗事件；附圖最多 {2} 宗。',{0:reportNumber(limits.max_days||366),1:reportNumber(limits.max_events||5000),2:reportNumber(limits.max_images||1000)}));
+    await loadReportHistory();
+  }catch(e){if(generation===REPORT.optionsGeneration && e.name!=='AbortError'){REPORT.options=null;setReportError('#rpError',e.message);}}
+  finally{if(generation===REPORT.optionsGeneration){REPORT.loading=false;reportButtons();}}
+}
+function reportFiltersChanged() {
+  REPORT.generation++;REPORT.previewAbort?.abort();REPORT.preview=null;
+  $('#rpPreview').hidden=true;$('#rpPreviewIntro').hidden=false;
+  VisionI18n.setText($('#rpPreviewIntro'),()=>tr('選擇篩選條件後，按「預覽報表」查看統計。'));
+  setReportError('#rpError');
+}
+function reportTenantChanged() {
+  const tid=reportTenantId();reportFiltersChanged();stopReportPolling();
+  REPORT.historyGeneration++;REPORT.historyAbort?.abort();REPORT.jobs=[];renderReportHistory();
+  reportDependentOptions(true);
+  loadReportOptions(tid,true);
+}
+function reportDeviceChanged() {reportCameraOptions(true);reportFiltersChanged();}
+function reportDateChanged() {$('#rpPreset').value='custom';reportFiltersChanged();}
+function reportDatePreset() {
+  const preset=$('#rpPreset').value;if(preset==='custom')return;
+  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  const shift=(day,n)=>new Date(Date.parse(day+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+  let start=today,end=today;
+  if(preset==='yesterday')start=end=shift(today,-1);
+  if(preset==='last7')start=shift(today,-6);
+  if(preset==='month')start=today.slice(0,8)+'01';
+  $('#rpStart').value=start;$('#rpEnd').value=end;reportFiltersChanged();
+}
+function reportFilters() {
+  const start=$('#rpStart').value,end=$('#rpEnd').value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end))throw new Error('請選擇開始及結束日期');
+  const days=(Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000+1;
+  if(!Number.isFinite(days)||days<1||days>(REPORT.options?.limits?.max_days||366))throw new Error('日期範圍須為 1 至 '+(REPORT.options?.limits?.max_days||366)+' 天');
+  if(!reportTenantId())throw new Error('請先選擇客戶。');
+  return {tenant_id:reportTenantId(),start_date:start,end_date:end,time_basis:$('#rpBasis').value,
+    ai_server_id:$('#rpDevice').value?Number($('#rpDevice').value):null,camera_id:$('#rpCamera').value?Number($('#rpCamera').value):null,
+    event_type:$('#rpType').value||null,review_status:$('#rpReview').value,include_images:$('#rpImages').checked,
+    language:VisionI18n.language==='en'?'en':'zh-Hant'};
+}
+async function previewReport(event) {
+  event?.preventDefault();if(!REPORT.options || REPORT.loading)return;
+  let filters;try{filters=reportFilters();}catch(e){setReportError('#rpError',e.message);return;}
+  REPORT.previewAbort?.abort();REPORT.previewAbort=new AbortController();
+  const generation=++REPORT.generation;setReportError('#rpError');
+  VisionI18n.setText($('#rpPreviewIntro'),()=>tr('正在計算報表…'));$('#rpPreviewIntro').hidden=false;$('#rpPreview').hidden=true;
+  try{
+    const data=await api('/api/v1/reports/preview',{method:'POST',body:JSON.stringify(filters),signal:REPORT.previewAbort.signal});
+    if(generation!==REPORT.generation || !ME)return;
+    REPORT.preview=data;renderReportPreview();
+  }catch(e){if(generation===REPORT.generation && e.name!=='AbortError'){setReportError('#rpError',e.message);VisionI18n.setText($('#rpPreviewIntro'),()=>tr('選擇篩選條件後，按「預覽報表」查看統計。'));}}
+}
+function reportTable(headers,rows,empty='此範圍內沒有事件。') {
+  return rows.length?`<table class="rp-table"><thead><tr>${headers.map(x=>`<th>${reportLabel(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(cell=>`<td>${cell}</td>`).join('')+'</tr>').join('')}</tbody></table>`:`<div class="empty-state">${reportLabel(empty)}</div>`;
+}
+function reportReview(code) {
+  const key={confirmed:'已確認',false_alarm:'誤報',pending:'待覆核'}[code]||'待覆核';
+  return `<span class="tag ${code==='confirmed'?'ok':code==='false_alarm'?'bad':'pending'}">${reportLabel(key)}</span>`;
+}
+function reportScopeLabel(filters) {
+  const device=(REPORT.options?.devices||[]).find(x=>Number(x.id)===Number(filters.ai_server_id));
+  const camera=(REPORT.options?.cameras||[]).find(x=>Number(x.id)===Number(filters.camera_id));
+  const parts=[filters.ai_server_id?(device?.name||tr('裝置 #{0}',{0:filters.ai_server_id})):tr('全部裝置'),filters.camera_id?(camera?.name||tr('點位 #{0}',{0:filters.camera_id})):tr('全部點位')];
+  if(filters.event_type)parts.push(VisionI18n.eventType(filters.event_type));
+  if(filters.review_status && filters.review_status!=='all')parts.push(tr({confirmed:'已確認',false_alarm:'誤報',pending:'待覆核'}[filters.review_status]||'待覆核'));
+  return parts.join(' / ');
+}
+function reportName(name,kind) {
+  const value=String(name||'');
+  const known=(kind==='device'?REPORT.options?.devices:REPORT.options?.cameras)||[];
+  if(known.some(x=>x.name===value))return value;
+  if(kind==='point' && value==='(未指定點位)')return tr('(未指定點位)');
+  const match=value.match(kind==='device'?/^裝置 #(\d+)$/:/^點位 #(\d+)$/);
+  return match?tr(kind==='device'?'裝置 #{0}':'點位 #{0}',{0:match[1]}):value;
+}
+function renderReportPreview() {
+  const data=REPORT.preview;if(!data)return;
+  $('#rpPreview').hidden=false;$('#rpPreviewIntro').hidden=true;
+  const filters=data.filters||{},summary=data.summary||{};
+  VisionI18n.setText($('#rpScope'),()=>[data.tenant?.name,reportScopeLabel(filters)].filter(Boolean).join(' · '));
+  VisionI18n.setText($('#rpPreviewPeriod'),()=>`${filters.start_date||$('#rpStart').value} — ${filters.end_date||$('#rpEnd').value} · ${tr(filters.time_basis==='event'?'事件發生時間':'平台首次記錄時間')} · ${tr('香港時間（UTC+8）')}`);
+  VisionI18n.setHTML($('#rpKpis'),[['觸發警報總數',summary.total,''],['已確認',summary.confirmed,''],['誤報',summary.false_alarm,'bad'],['待覆核',summary.pending,summary.pending?'attn':'']].map(([label,n,cls])=>`<div class="kpi ${cls}"><div class="n">${reportNumber(n)}</div><div class="l">${reportLabel(label)}</div></div>`).join(''));
+  VisionI18n.setText($('#rpComparison'),()=>{
+    const prev=reportNumber(summary.previous_total),change=Number(summary.change_percent);
+    const text=tr('上期（相同天數）共 {0} 宗。',{0:prev});
+    return text+' '+(summary.change_percent==null || !Number.isFinite(change)?tr('上期為零，未計算百分比變化。'):tr('較上期變化：{0}%。',{0:(change>0?'+':'')+change.toFixed(1)}));
+  });
+  VisionI18n.setHTML($('#rpTypes'),reportTable(['警報類型','事件數','已確認','誤報','待覆核'],(data.types||[]).map(x=>[esc(VisionI18n.language==='en'?(x.name_en||VisionI18n.eventType(x.name)):x.name),String(reportNumber(x.total)),String(reportNumber(x.confirmed)),String(reportNumber(x.false_alarm)),String(reportNumber(x.pending))])));
+  VisionI18n.setHTML($('#rpPoints'),reportTable(['裝置','點位','事件數'],(data.points||[]).map(x=>[esc(reportName(x.device,'device')),esc(reportName(x.point,'point')),String(reportNumber(x.count))])));
+  VisionI18n.setHTML($('#rpDays'),reportTable(['日期（香港）','事件數'],(data.days||[]).map(x=>[esc(x.date),String(reportNumber(x.count))])));
+  const days=data.days||[],max=Math.max(1,...days.map(x=>reportNumber(x.count))),coords=days.map((x,i)=>[36+(days.length>1?i/(days.length-1)*540:270),145-reportNumber(x.count)/max*116]);
+  VisionI18n.setHTML($('#rpTrend'),days.length?`<svg class="rp-trend" viewBox="0 0 610 176" role="img" aria-label="${esc(tr('每日警報趨勢'))}"><title>${esc(tr('每日警報趨勢'))}</title><line x1="36" y1="145" x2="576" y2="145" stroke="var(--line)"/><line x1="36" y1="29" x2="576" y2="29" stroke="var(--line)" stroke-dasharray="3 4"/><text x="4" y="34" fill="var(--muted)" font-size="11">${max}</text><text x="18" y="149" fill="var(--muted)" font-size="11">0</text><polyline points="${coords.map(x=>x.join(',')).join(' ')}" fill="none" stroke="var(--info)" stroke-width="2"/>${coords.map((xy,i)=>`<circle cx="${xy[0]}" cy="${xy[1]}" r="${days.length<40?3:1.4}" fill="var(--info)"><title>${esc(days[i].date)}: ${reportNumber(days[i].count)}</title></circle>`).join('')}<text x="36" y="169" fill="var(--muted)" font-size="11">${esc(days[0].date)}</text><text x="576" y="169" text-anchor="end" fill="var(--muted)" font-size="11">${esc(days[days.length-1].date)}</text></svg>`:`<div class="empty-state">${reportLabel('此範圍內沒有事件。')}</div>`);
+  VisionI18n.setHTML($('#rpEvents'),reportTable(['編號','時間（香港）','裝置','點位','警報類型','覆核','數量','抓拍圖','AI 描述'],(data.events||[]).map(x=>[esc(x.id),esc(reportTime(x.time)),esc(reportName(x.device,'device')),esc(reportName(x.point,'point')),(VisionI18n.language==='en'?(x.types_en||x.types||[]):(x.types||[])).map(n=>esc(VisionI18n.eventType(n))).join(VisionI18n.language==='en'?', ':'、'),reportReview(x.review),'1',reportLabel(x.has_snapshot?'有圖片':'無圖片'),`<div class="rp-description">${esc(VisionI18n.language==='en'?(x.description_en??tr('英文描述將在產生報表時翻譯')):x.description)}</div>`])));
+}
+async function createReport(savedFilters=null) {
+  if(REPORT.creating || REPORT.loading || !REPORT.options)return;
+  let filters;try{filters=savedFilters?{...savedFilters,language:VisionI18n.language==='en'?'en':'zh-Hant'}:reportFilters();}catch(e){setReportError('#rpError',e.message);return;}
+  if(filters.tenant_id!==reportTenantId())return;
+  REPORT.creating=true;reportButtons();setReportError('#rpError');
+  const generation=++REPORT.creationGeneration;
+  try{
+    const job=await api('/api/v1/reports',{method:'POST',body:JSON.stringify(filters)});
+    if(!ME || generation!==REPORT.creationGeneration)return;
+    if(reportTenantId()===filters.tenant_id){REPORT.jobs=[job,...REPORT.jobs.filter(x=>x.id!==job.id)].slice(0,20);renderReportHistory();await loadReportHistory();}
+    toast(tr('報表已加入佇列，完成後可在下載紀錄取得。'));
+  }catch(e){if(ME && generation===REPORT.creationGeneration && reportTenantId()===filters.tenant_id)setReportError('#rpError',e.message);}
+  finally{if(generation===REPORT.creationGeneration){REPORT.creating=false;reportButtons();}}
+}
+function createReportVersion(id) {
+  const job=REPORT.jobs.find(x=>String(x.id)===id);
+  if(job && Number(job.tenant_id)===reportTenantId())return createReport(job.filters);
+}
+function reportWorking(job) {return ['queued','processing','querying','writing'].includes(job.status);}
+function scheduleReportPoll() {
+  stopReportPolling();
+  if(ME && $('#p-reports').classList.contains('on') && REPORT.jobs.some(reportWorking))REPORT.poll=setTimeout(loadReportHistory,2000);
+}
+async function loadReportHistory() {
+  const tid=reportTenantId();if(!ME || !REPORT.options || !tid)return;
+  stopReportPolling();REPORT.historyAbort?.abort();REPORT.historyAbort=new AbortController();
+  const generation=++REPORT.historyGeneration;setReportError('#rpHistoryError');
+  try{
+    const data=await api('/api/v1/reports?tenant_id='+encodeURIComponent(tid),{signal:REPORT.historyAbort.signal});
+    if(generation!==REPORT.historyGeneration || tid!==reportTenantId() || !ME)return;
+    REPORT.jobs=(Array.isArray(data)?data:data.jobs||[]).filter(x=>!x.tenant_id || Number(x.tenant_id)===tid);renderReportHistory();
+  }catch(e){if(generation===REPORT.historyGeneration && e.name!=='AbortError')setReportError('#rpHistoryError',e.message);}
+  finally{if(generation===REPORT.historyGeneration)scheduleReportPoll();}
+}
+function renderReportHistory() {
+  const labels={queued:'排隊中',querying:'讀取事件中',translating:'翻譯事件中',writing:'產生檔案中',processing:'處理中',ready:'可下載',failed:'產生失敗',expired:'已到期'};
+  VisionI18n.setHTML($('#rpHistory'),reportTable(['建立時間（香港）','日期範圍','裝置範圍','報表語言','狀態','檔案／操作'],REPORT.jobs.map(job=>{
+    const filters=job.filters||{},phase=job.progress?.phase||job.status;
+    const device=(REPORT.options?.devices||[]).find(x=>Number(x.id)===Number(filters.ai_server_id));
+    const status=labels[job.status==='processing'?phase:job.status]||labels.processing;
+    const completed=reportNumber(job.progress?.completed),total=reportNumber(job.progress?.total);
+    const count=reportWorking(job) && total>0?` <span class="mono">${completed} / ${total}</span>`:'';
+    const english=filters.language==='en',matches=english===(VisionI18n.language==='en');
+    const action=job.status==='ready'?(matches?`<a class="btn mini" href="/api/v1/reports/${encodeURIComponent(String(job.id))}/download" download>${reportLabel('下載 Excel')}</a> <span class="rp-note">${esc(size(job.file_size))}</span>`:`<button class="btn mini" type="button" data-report-id="${esc(job.id)}" onclick="createReportVersion(this.dataset.reportId)">${reportLabel(VisionI18n.language==='en'?'產生英文版':'產生中文版')}</button>`):job.status==='failed'?`<div class="rp-job-error">${esc(reportError(job.error||'報表產生失敗，請重新產生'))}</div>`:job.status==='expired'?reportLabel('請重新產生報表'):'—';
+    return [esc(reportTime(job.created_at,true)),`<span class="rp-job-period">${esc(filters.start_date||'')}<br>${esc(filters.end_date||'')}</span>`,filters.ai_server_id?esc(device?.name||('#'+filters.ai_server_id)):reportLabel('全部裝置'),reportLabel(english?'英文':'繁體中文'),reportLabel(status)+count,action];
+  }),'尚未產生報表。'));
+}
+window.addEventListener('visioncore:languagechange',()=>{
+  if(REPORT.options)reportDependentOptions(false);
+  if(REPORT.preview){renderReportPreview();if($('#p-reports').classList.contains('on'))previewReport();}
+  if(REPORT.jobs.length)renderReportHistory();
+});
+
+/* ---------------- 概覽 ---------------- */
+async function refreshOverview() {
+  let d; try { d = await api('/api/v1/dashboard/summary'); } catch { return; }
+  const off = d.devices.offline || 0, on = d.devices.online || 0;
+  VisionI18n.setHTML($('#kpis'), [
+    [tr("今日事件"), d.events_24h, ''],
+    [tr("未處理"), d.pending, d.pending ? 'attn' : ''],
+    [tr("高風險"), d.high_severity_24h, d.high_severity_24h ? 'attn' : ''],
+    [tr("缺少媒體"), d.incomplete, d.incomplete ? 'attn' : ''],
+    [tr("設備在線"), on + ' / ' + (on + off + (d.devices.unknown || 0)), off ? 'bad' : ''],
+    [tr("待處理佇列"), d.queue_depth, d.queue_depth > 100 ? 'bad' : '']
+  ].map(([l, n, c]) => `<div class="kpi ${c}"><div class="n">${esc(n)}</div><div class="l"><span data-i18n-dynamic>${l}</span></div></div>`).join(''));
+  VisionI18n.setText($('#navPending'), () => d.pending || '');
+
+  const now = Date.now(), buckets = new Array(24).fill(0);
+  (d.hourly || []).forEach(h => {
+    const idx = 23 - Math.floor((now - h.hour_ms) / 3600000);
+    if (idx >= 0 && idx < 24) buckets[idx] = h.count;
+  });
+  const max = Math.max(1, ...buckets);
+  VisionI18n.setHTML($('#bars'), buckets.map((v, i) =>
+    `<div class="b" style="height:${Math.max(2, v / max * 120)}px" title="${v} 宗" data-i18n-title="{0} 宗" data-i18n-title-param-0="${v}"></div>`).join(''));
+
+  renderLatest(); renderHealth();
+
+  const types = d.types_24h || [];
+  const tmax = Math.max(1, ...types.map(t => t[1]));
+  VisionI18n.setHTML($('#typeList'), types.length
+    ? types.map(([n, c]) => `<li><span class="bar" style="width:${Math.max(6, c / tmax * 90)}px"></span>
+        <span>${VisionI18n.eventText({event_types:[n],english:{event_types:[d.type_labels?.[n] || n],description:'',status:'ready'}},'types')}</span><span class="n">${c}</span></li>`).join('')
+    : "<li style=\"color:var(--dim)\"><span data-i18n=\"24 小時內未有事件\">24 小時內未有事件</span></li>");
+}
+
+async function renderLatest() {
+  let d; try { d = await api('/api/v1/events?limit=6'); } catch { return; }
+  VisionI18n.setHTML($('#latest'), d.events.length ? d.events.map(e =>
+    `<div class="ev" onclick="go('events');openEvent(${e.id})">
+      ${e.snapshot_media_id ? `<img class="thumb" src="${esc(e.snapshot_url || '/media/'+e.snapshot_media_id+'?pv='+(e.snapshot_privacy_version||0))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+        : "<div class=\"thumb noimg\"><span data-i18n=\"無圖\">無圖</span></div>"}
+      <div><div class="t1">${VisionI18n.eventText(e,'types','未分類事件')}</div>
+        <div class="t2">${e.description ? VisionI18n.eventText(e,'description') : esc(e.camera_label || '')}</div></div>
+      <div class="right"><div class="time">${fmt(e.event_time)}</div>
+        <div class="slots">${slotHtml(e.snapshot_status,tr("圖"))}${slotHtml(e.video_status,tr("片"))}</div></div>
+    </div>`).join('')
+    : "<div class=\"empty-state\"><span data-i18n=\"還未收到事件\">還未收到事件</span></div>");
+}
+async function renderHealth() {
+  if (!DEVICES.length) { VisionI18n.setHTML($('#health'), "<div class=\"empty-state\"><span data-i18n=\"未新增分析主機\">未新增分析主機</span></div>"); return; }
+  VisionI18n.setHTML($('#health'), `<table>${DEVICES.map(x => `<tr>
+    <td><b>${esc(x.name)}</b></td>
+    <td><span class="tag ${x.status === 'online' ? 'ok' : x.status === 'offline' ? 'bad' : ''}"><span data-i18n-dynamic>${x.status === 'online' ? tr("在線") : x.status === 'offline' ? tr("離線") : tr("未接通")}</span></span></td>
+    <td style="color:var(--muted)"><span data-i18n-dynamic>${ago(x.last_keepalive_at)}</span></td></tr>`).join('')}</table>`);
+}
+
+/* ---------------- 事件 ---------------- */
+function q() {
+  const p = new URLSearchParams({ limit: 100 });
+  if ($('#fq').value.trim()) p.set('q', $('#fq').value.trim());
+  if ($('#fRev').value !== 'all') p.set('review_status', $('#fRev').value);
+  if ($('#fStatus').value !== 'all') p.set('status', $('#fStatus').value);
+  if ($('#fDev').value !== 'all') p.set('ai_server_id', $('#fDev').value);
+  return p;
+}
+async function loadEvents(keepSel) {
+  const generation = ++listGeneration, selected = SEL;
+  let d; try { d = await api('/api/v1/events?' + q()); } catch { return; }
+  if (generation !== listGeneration) return;
+  EVENTS = d.events;
+  PICKED = new Set([...PICKED].filter(id => EVENTS.some(e => e.id === id)));
+  renderEvents();
+  if (selected !== SEL && SEL != null) return;
+  // New events can push the selection beyond the latest 100 rows while it is still playing.
+  if (keepSel && SEL) openEvent(SEL, true);
+  else if (EVENTS.length) openEvent(EVENTS[0].id);   // 選中那宗已被刪除時，改開第一宗
+  else {
+    disposeEventPlayer(); disposeSnapshotPrivacy(); SEL = null; DETAIL_EVENT = null; DETAIL_DATA = null;
+    VisionI18n.setHTML($('#detail'), "<div class=\"card\"><div class=\"empty-state\"><span data-i18n=\"左側選擇一宗事件查看詳情\">左側選擇一宗事件查看詳情</span></div></div>");
+  }
+}
+function slotHtml(status, label) {
+  const cls = { ready: 'ready', expected: 'expect', missing: 'miss' }[status] || '';
+  const labelKey = VisionI18n.source(label);
+  return `<span class="slot ${cls}" data-i18n="${esc(labelKey)}" data-media-status="${esc(status)}" title="${esc(label)}: ${esc(VisionI18n.status(status))}">${esc(label)}</span>`;
+}
+function renderEvents() {
+  const pick = canDelete();
+  $('#bulkbar').classList.toggle('on', pick && EVENTS.length > 0);
+  if (!EVENTS.length) {
+    VisionI18n.setHTML($('#evlist'), "<div class=\"empty-state\"><span data-i18n=\"沒有符合條件的事件。\">沒有符合條件的事件。</span><br><span data-i18n=\"若剛完成對接，請先到接收日誌確認推送是否已送達。\">若剛完成對接，請先到接收日誌確認推送是否已送達。</span></div>");
+    updatePickBar();
+    return;
+  }
+  VisionI18n.setHTML($('#evlist'), EVENTS.map(e => {
+    const ck = pick ? `<input type="checkbox" class="ck" ${PICKED.has(e.id) ? 'checked' : ''}
+      onclick="event.stopPropagation();pickOne(${e.id},this.checked,event.shiftKey)" aria-label="選取事件" data-i18n-aria-label="選取事件">` : '';
+    const thumb = e.snapshot_media_id
+      ? `<img class="thumb" src="${esc(e.snapshot_url || '/media/'+e.snapshot_media_id+'?pv='+(e.snapshot_privacy_version||0))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+      : `<div class="thumb noimg"><span data-i18n="無圖">無圖</span></div>`;
+    const rev = { pending: ['pending', tr("未處理")], acknowledged: ['', tr("已確認")],
+                  resolved: ['ok', tr("已完成")], false_alarm: ['', tr("誤報")] }[e.review_status] || ['', e.review_status];
+    return `<div class="ev ${e.id === SEL ? 'sel' : ''} ${pick ? 'pick' : ''} ${PICKED.has(e.id) ? 'chk' : ''}" onclick="openEvent(${e.id})">
+      ${ck}${thumb}
+      <div>
+        <div class="t1">${VisionI18n.eventText(e,'types','未分類事件')}</div>
+        ${e.description ? `<div class="t2">${VisionI18n.eventText(e,'description')}</div>` : ''}
+        <div class="t2" style="color:var(--dim)">${esc(e.camera_label || '')}</div>
+      </div>
+      <div class="right">
+        <div class="time">${fmt(e.event_time)}</div>
+        <div class="slots">${slotHtml(e.snapshot_status, tr("圖"))}${slotHtml(e.video_status, tr("片"))}
+          <span class="tag ${rev[0]}" style="margin-left:4px"><span data-i18n-dynamic>${rev[1]}</span></span></div>
+      </div>
+    </div>`;
+  }).join(''));
+  updatePickBar();
+}
+
+/* ---------------- 事件多選與刪除 ---------------- */
+function pickOne(id, on, shift) {
+  // Shift + 點擊：由上一次點的那宗到這宗，整段一起勾選/取消
+  if (shift && LAST_PICK != null && LAST_PICK !== id) {
+    const a = EVENTS.findIndex(e => e.id === LAST_PICK), b = EVENTS.findIndex(e => e.id === id);
+    if (a >= 0 && b >= 0) {
+      for (let i = Math.min(a, b); i <= Math.max(a, b); i++) {
+        if (on) PICKED.add(EVENTS[i].id); else PICKED.delete(EVENTS[i].id);
+      }
+    }
+  } else {
+    if (on) PICKED.add(id); else PICKED.delete(id);
+  }
+  LAST_PICK = id;
+  renderEvents();
+}
+function pickAll(on) {
+  if (on) EVENTS.forEach(e => PICKED.add(e.id)); else PICKED.clear();
+  renderEvents();
+}
+function pickClear() { PICKED.clear(); LAST_PICK = null; renderEvents(); }
+function updatePickBar() {
+  const n = PICKED.size;
+  VisionI18n.setText($('#pickN'), () => n);
+  $('#bulkDel').disabled = !n;
+  VisionI18n.setText($('#bulkDel'), () => n ? `${tr("刪除所選（")}${n}）` : tr("刪除所選"));
+  const all = $('#ckAll');
+  all.checked = EVENTS.length > 0 && n === EVENTS.length;
+  all.indeterminate = n > 0 && n < EVENTS.length;
+}
+async function delEvent(id) {
+  const e = EVENTS.find(x => x.id === id);
+  const label = e ? ((e.english?.event_types && VisionI18n.language === 'en' ? e.english.event_types : (e.event_types || []).map(VisionI18n.eventType)).join(VisionI18n.language === 'en' ? ', ' : '、') || tr("未分類事件")) + ' · ' + fmt(e.event_time) : '#' + id;
+  if (!confirm(`${tr("永久刪除這宗事件？\n\n")}${label}${tr("\n\n連同截圖、影片與處理記錄一併刪除，無法還原。")}`)) return;
+  try {
+    const j = await api('/api/v1/events/' + id, { method: 'DELETE' });
+    toast(`${tr("已刪除事件，移除 ")}${j.files_removed}${tr(" 個媒體檔")}`);
+  } catch (err) { return toast(err.message); }
+  PICKED.delete(id);
+  if (SEL === id) SEL = null;
+  await loadEvents();
+  refreshOverview();
+}
+async function delPicked() {
+  const ids = [...PICKED];
+  if (!ids.length) return;
+  if (!confirm(`${tr("永久刪除已選的 ")}${ids.length}${tr(" 宗事件？\n\n連同截圖、影片與處理記錄一併刪除，無法還原。")}`)) return;
+  if (ids.length >= 10 && !confirm(`${tr("再確認一次：將刪除 ")}${ids.length}${tr(" 宗事件，此操作無法還原。")}`)) return;
+  const btn = $('#bulkDel'); btn.disabled = true; VisionI18n.setText(btn, () => tr("刪除中…"));
+  try {
+    const j = await api('/api/v1/events/bulk-delete', { method: 'POST', body: JSON.stringify({ ids }) });
+    toast(`${tr("已刪除 ")}${j.deleted}${tr(" 宗事件，移除 ")}${j.files_removed}${tr(" 個媒體檔")}`);
+  } catch (err) { toast(err.message); }
+  if (PICKED.has(SEL)) SEL = null;
+  PICKED.clear(); LAST_PICK = null;
+  await loadEvents();
+  refreshOverview();
+}
+async function openEvent(id, silent) {
+  const generation = ++detailGeneration;
+  if (detailAbort) detailAbort.abort();
+  detailAbort = new AbortController();
+  const same = DETAIL_EVENT === id && !!$('#eventMeta');
+  if (!same) {
+    disposeEventPlayer(); disposeSnapshotPrivacy(); DETAIL_EVENT = null; DETAIL_DATA = null;
+    VisionI18n.setHTML($('#detail'), '<div class="card"><div class="empty-state" id="detailLoading" data-i18n="載入中…">載入中…</div></div>');
+  }
+  SEL = id;
+  if (!silent) renderEvents();
+  let d;
+  try { d = await api('/api/v1/events/' + id, {signal:detailAbort.signal}); }
+  catch (e) {
+    if (generation === detailGeneration && e.name !== 'AbortError') {
+      toast(e.message);
+      if (silent && e.status === 404 && SEL === id) {
+        disposeEventPlayer(); disposeSnapshotPrivacy(); DETAIL_EVENT = null; DETAIL_DATA = null; SEL = null;
+        EVENTS = EVENTS.filter(item => item.id !== id); PICKED.delete(id); renderEvents();
+        if (EVENTS.length) openEvent(EVENTS[0].id);
+        else VisionI18n.setHTML($('#detail'), '<div class="card"><div class="empty-state"><span data-i18n="左側選擇一宗事件查看詳情">左側選擇一宗事件查看詳情</span></div></div>');
+        return;
+      }
+      if (!same && $('#detailLoading')) VisionI18n.setText($('#detailLoading'), () => VisionI18n.error(e.message));
+    }
+    return;
+  }
+  if (generation !== detailGeneration || SEL !== id) return;
+  const snap = (d.media || []).find(m => m.media_type === 'snapshot' && m.url);
+  const vid = (d.media || []).find(m => m.media_type === 'video' && m.url);
+  DETAIL_EVENT = id; DETAIL_DATA = d;
+  if (!same) MEDIA_MODE = snap ? 'image' : vid ? 'video' : 'image';
+  const LABEL = { snapshot: tr("圖片"), video: tr("影片"), heatmap_density: tr("熱力圖"),
+                  heatmap_feature: tr("特徵圖") };
+  const mediaRows = (d.media || []).filter(m => m.url).map(m =>
+    m.media_type!=='video' && m.privacy?.enabled && m.privacy.status!=='ready'
+    ? `<button class="btn sm" disabled style="margin-right:8px" title="${esc(tr(faceMediaMessage(m.privacy.status,m.privacy.reason)))}" data-i18n-title="${faceMediaMessage(m.privacy.status,m.privacy.reason)}"><span data-i18n="查看">查看</span><span data-i18n-dynamic>${LABEL[m.media_type] || m.media_type}</span></button>`
+    : `<a class="btn sm" href="${esc(m.media_type === 'video' ? m.viewer_url || '/video/' + m.id : m.url)}" target="_blank" rel="noopener"
+       style="margin-right:8px"><span data-i18n="查看">查看</span><span data-i18n-dynamic>${LABEL[m.media_type] || m.media_type}</span></a>${m.media_type === 'video' ? `<a class="btn sm" href="${esc(downloadMediaUrl(m.original_url || m.url))}" style="margin-right:8px" data-i18n="${m.privacy?.enabled?'下載遮臉影片':'下載原片'}">${tr(m.privacy?.enabled?'下載遮臉影片':'下載原片')}</a>` : ''}`).join('');
+  // 技術細節只給管理員，客戶不需要知道 mime type 與儲存狀態
+  const mediaTech = (d.media || []).map(m =>
+    `<li>${esc(m.media_type)} · ${esc(m.mime_type || '')} · ${size(m.file_size)}
+      · ${esc(m.upload_status)}</li>`).join('');
+  const acts = (d.actions || []).map(a =>
+    `<li>${fmt(a.created_at)} · ${esc(a.display_name || a.username || tr("系統"))} · ${esc(a.action)}${a.comment ? '：' + esc(a.comment) : ''}</li>`).join('');
+  const flags = Object.entries(d.msg_flags || {}).map(([k, v]) => `${k}×${v}`).join('  ');
+  const isAdmin = ME && (ME.role === 'super_admin' || ME.role === 'customer_admin'
+                         || ME.role === 'support');
+  const STATUS = { triggered: tr("偵測中"), snapshot_ready: tr("已取得圖片"), ended: tr("已結束"),
+                   video_ready: tr("已取得影片"), completed: tr("已完成"),
+                   incomplete: tr("缺少圖片或影片") };
+
+  const metadata = `<div class="card" style="border:0">
+      <div class="body">
+        ${d.description ? `<p style="margin:0 0 16px;font-size:14.5px;line-height:1.65;
+          max-width:62ch;border-left:2px solid var(--info);padding-left:12px">
+          ${VisionI18n.eventText(d,'description')}</p>` : ''}
+        ${d.description ? `<details data-event-original-panel style="margin:0 0 16px;color:var(--muted)"><summary data-i18n="查看原文">查看原文</summary><p style="white-space:pre-wrap">${esc(d.description)}</p></details>` : ''}
+        <dl class="dl">
+          <dt><span data-i18n="事件類型">事件類型</span></dt><dd>${VisionI18n.eventText(d,'types','未分類')}</dd>
+          <dt><span data-i18n="攝像機">攝像機</span></dt><dd>${esc(d.camera_label || '')}</dd>
+          <dt><span data-i18n="發生地點">發生地點</span></dt><dd>${esc(d.site_name || d.server_name || '')}</dd>
+          <dt><span data-i18n="觸發時間">觸發時間</span></dt><dd>${fmt(d.start_time || d.event_time)}</dd>
+          ${d.end_time ? `<dt><span data-i18n="結束時間">結束時間</span></dt><dd>${fmt(d.end_time)}</dd>` : ''}
+          <dt><span data-i18n="狀態">狀態</span></dt><dd><span data-i18n-dynamic>${esc(STATUS[d.status] || d.status)}</span></dd>
+          ${d.object_count ? `<dt><span data-i18n="偵測目標">偵測目標</span></dt><dd>${d.object_count} <span data-i18n="個">個</span>${d.max_score != null ? tr("，最高信心 ") + (d.max_score*100).toFixed(0) + '%' : ''}</dd>` : ''}
+        </dl>
+        ${mediaRows ? `<div style="margin-top:16px">${mediaRows}</div>` : ''}
+
+        ${acts ? `<h4 style="margin:16px 0 6px;font-size:12px;color:var(--muted);font-weight:500"><span data-i18n="處理記錄">處理記錄</span></h4>
+          <ul class="timeline">${acts}</ul>` : ''}
+        ${isAdmin ? `<details style="margin-top:18px">
+          <summary style="cursor:pointer;font-size:12px;color:var(--muted)"><span data-i18n="技術資訊（僅管理員可見）">技術資訊（僅管理員可見）</span></summary>
+          <dl class="dl" style="margin-top:10px;font-size:12px">
+            <dt><span data-i18n="分析主機">分析主機</span></dt><dd>${esc(d.server_name || '')}</dd>
+            <dt><span data-i18n="來源編號">來源編號</span></dt><dd class="mono">vid ${esc(d.source_vid)}</dd>
+            <dt><span data-i18n="事件 UUID">事件 UUID</span></dt><dd class="mono">${esc(d.source_uuid)}</dd>
+            <dt><span data-i18n="生命週期">生命週期</span></dt><dd class="mono">${esc(d.status)} ${esc(flags)}</dd>
+            ${d.snapshot_source_path ? `<dt><span data-i18n="圖片路徑">圖片路徑</span></dt><dd class="mono">${esc(d.snapshot_source_path)}</dd>` : ''}
+            ${d.video_source_path ? `<dt><span data-i18n="影片路徑">影片路徑</span></dt><dd class="mono">${esc(d.video_source_path)}</dd>` : ''}
+          </dl>
+          ${mediaTech ? `<ul class="tlist" style="font-size:12px;margin-top:8px">${mediaTech}</ul>` : ''}
+          ${d.raw_payload ? `<pre class="raw" style="margin-top:10px">${esc(JSON.stringify(d.raw_payload, null, 2))}</pre>` : ''}
+        </details>` : ''}
+      </div>
+      <div class="acts">
+        <button class="btn" onclick="act(${d.id},'acknowledge')"><span data-i18n="確認">確認</span></button>
+        <button class="btn" onclick="act(${d.id},'false-alarm')"><span data-i18n="標為誤報">標為誤報</span></button>
+        <button class="btn" onclick="act(${d.id},'resolve')"><span data-i18n="完成處理">完成處理</span></button>
+        <button class="btn" onclick="act(${d.id},'comments')"><span data-i18n="加備註">加備註</span></button>
+        ${isAdmin && d.admin_base_url ? `<a class="btn" href="${esc(d.admin_base_url)}"
+          target="_blank" rel="noopener"><span data-i18n="分析主機後台">分析主機後台</span></a>` : ''}
+        ${isAdmin ? `<button class="btn danger" style="margin-left:auto" onclick="delEvent(${d.id})"><span data-i18n="刪除事件">刪除事件</span></button>` : ''}
+      </div>
+    </div>`;
+  if (same) VisionI18n.setHTML($('#eventMeta'), metadata);
+  else VisionI18n.setHTML($('#detail'), '<div class="detail"><div class="stage" id="stageBox"><div id="stageSnapshot"></div><div id="stageVideo"></div></div><div id="eventMeta">' + metadata + '</div></div>');
+  updateEventStage(d, snap, vid);
+}
+let MEDIA_MODE = 'image';
+function downloadMediaUrl(value) {
+  const url = new URL(value, location.origin);
+  url.searchParams.set('download', '1');
+  return url.pathname + url.search;
+}
+function playbackEndpoint(media) {
+  const source = new URL(media.original_url || media.url, location.origin);
+  const qs = new URLSearchParams();
+  ['t','e','s'].forEach(k => { if (source.searchParams.has(k)) qs.set(k, source.searchParams.get(k)); });
+  return '/api/v1/media/' + media.id + '/playback' + (qs.size ? '?' + qs : '');
+}
+function disposeEventPlayer() {
+  clearTimeout(playbackPoll); clearTimeout(playbackWatchdog); clearTimeout(playbackRetryTimer);
+  playbackPoll = playbackWatchdog = playbackRetryTimer = null;
+  if (playbackAbort) playbackAbort.abort();
+  playbackAbort = null; playbackGeneration++;
+  const v = $('#stageVid');
+  if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+  CUR_MEDIA = null; CUR_VIDEO = null; playbackNotice = ''; playbackResume = false;
+  playbackBusy = false; playbackRetryAt = 0;
+}
+let SNAP_MEDIA=null,snapshotPoll=null,snapshotAbort=null,snapshotGeneration=0,snapshotRetryAt=0,snapshotBusy=false,snapshotImageErrors=0,snapshotRetryTimer=null;
+function disposeSnapshotPrivacy(){clearTimeout(snapshotPoll);clearTimeout(snapshotRetryTimer);snapshotRetryTimer=null;snapshotPoll=null;snapshotAbort?.abort();snapshotAbort=null;snapshotGeneration++;SNAP_MEDIA=null;snapshotBusy=false;snapshotRetryAt=0;snapshotImageErrors=0;}
+function faceMediaMessage(status,reason,video=false){
+  if(status==='pending'||status==='processing')return video?'影片人臉遮罩處理中，完成後即可播放。':'圖片人臉遮罩處理中，請稍候。';
+  if(reason==='source_missing')return video?'原始影片不存在，無法準備播放。':'圖片檔案已不存在。';
+  if(['face_runtime_missing','face_runtime_not_ready','face_model_missing_or_invalid','runtime_missing','model_missing_or_invalid'].includes(reason))return '本機遮臉環境未安裝或未完成驗證，請在設定頁查看安裝狀態。';
+  if(status==='unavailable'||status==='disabled')return '遮臉服務尚未就緒，請聯絡管理員。';
+  return video?'影片遮臉未能完成；不會提供未遮罩原片。':'圖片遮臉未能完成；不會提供未遮罩原圖。';
+}
+function snapshotPrivacyPanel(status,reason){
+  const key=faceMediaMessage(status,reason),pending=['pending','processing'].includes(status);
+  return `<div class="fp-image-panel" role="status"><span data-i18n="${key}">${tr(key)}</span>${pending?'':`<div><button class="btn mini" onclick="refreshSnapshotPrivacy(true)" ${Date.now()<snapshotRetryAt?'disabled':''} data-i18n="重試圖片">${tr('重試圖片')}</button></div>`}</div>`;
+}
+function snapshotMarkup(d, snap) {
+  if (!snap) return `<div class="empty"><span data-i18n-dynamic>${d.snapshot_status === 'expected' ? tr("圖片正在傳送中") : d.snapshot_status === 'missing' ? tr("逾時仍未收到圖片") : tr("此事件沒有圖片")}</span></div>`;
+  if(snap.privacy?.enabled && snap.privacy.status!=='ready')return snapshotPrivacyPanel(snap.privacy.status||'pending',snap.privacy.reason);
+  const boxes = (d.objects || []).filter(o => o.bbox_x != null).map(o =>
+    `<div class="bbox ${o.bbox_y < 0.06 ? 'high' : ''}" style="left:${o.bbox_x*100}%;top:${o.bbox_y*100}%;width:${o.bbox_width*100}%;height:${o.bbox_height*100}%"><b>${VisionI18n.eventText({event_types:o.triggered_types || [],english:{event_types:(o.triggered_types || []).map(x=>d.english?.event_types?.[(d.event_types || []).indexOf(x)] || x),description:'',status:d.english?.status}},'types',o.object_type || '目標')}${o.confidence_score != null ? ' ' + (o.confidence_score*100).toFixed(0) + '%' : ''}</b></div>`).join('');
+  return `<img id="stageImg" src="${esc(snap.url)}" alt="事件抓拍圖" onerror="snapshotImageError(this)"><div class="empty imgerr" style="display:none"><span data-i18n="圖片檔案已收到，但內容無法解碼。請到接收日誌核對原廠送出的位元組。">圖片檔案已收到，但內容無法解碼。請到接收日誌核對原廠送出的位元組。</span></div>${boxes}`;
+}
+function snapshotImageError(image){
+  if(image!==$('#stageImg'))return;image.style.display='none';image.parentNode.querySelectorAll('.bbox').forEach(b=>b.style.display='none');
+  if(SNAP_MEDIA?.privacy?.enabled){if(++snapshotImageErrors>1){VisionI18n.setHTML($('#stageSnapshot'),snapshotPrivacyPanel('failed'));return;}SNAP_MEDIA.privacy.status='pending';VisionI18n.setHTML($('#stageSnapshot'),snapshotPrivacyPanel('pending'));refreshSnapshotPrivacy();}
+  else {const box=image.parentNode.querySelector('.imgerr');if(box)box.style.display='block';}
+}
+async function refreshSnapshotPrivacy(retry=false){
+  if(!SNAP_MEDIA || snapshotBusy || retry&&Date.now()<snapshotRetryAt)return;
+  if(retry)snapshotImageErrors=0;
+  clearTimeout(snapshotPoll);snapshotPoll=null;snapshotAbort?.abort();snapshotAbort=new AbortController();
+  const generation=snapshotGeneration,media=SNAP_MEDIA,eventId=SEL,controller=snapshotAbort;
+  const url=playbackEndpoint(media).replace('/playback','/privacy');snapshotBusy=true;
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const result=await api(url,retry?{method:'POST',body:JSON.stringify({retry_failed:true}),signal:controller.signal}:{signal:controller.signal});
+    if(generation!==snapshotGeneration || eventId!==SEL || SNAP_MEDIA?.id!==media.id)return;
+    SNAP_MEDIA.privacy=Object.assign({},SNAP_MEDIA.privacy,result.privacy||{enabled:result.enabled??SNAP_MEDIA.privacy?.enabled,version:result.version??SNAP_MEDIA.privacy?.version},{status:result.status,reason:result.reason});
+    snapshotRetryAt=Date.now()+Math.max(0,Number(result.retry_after_seconds)||0)*1000;
+    if(result.status==='ready'||SNAP_MEDIA.privacy.enabled===false){
+      const address=new URL(result.url||SNAP_MEDIA.url,location.origin);address.searchParams.set('pv',String(result.version??SNAP_MEDIA.privacy.version??0));SNAP_MEDIA.url=address.pathname+address.search;
+      VisionI18n.setHTML($('#stageSnapshot'),snapshotMarkup(DETAIL_DATA||{},SNAP_MEDIA));
+    }else{
+      VisionI18n.setHTML($('#stageSnapshot'),snapshotPrivacyPanel(result.status,result.reason));
+      if(['pending','processing'].includes(result.status))snapshotPoll=setTimeout(refreshSnapshotPrivacy,2000);
+      else if(snapshotRetryAt>Date.now()){clearTimeout(snapshotRetryTimer);snapshotRetryTimer=setTimeout(()=>{if(generation===snapshotGeneration)$('#stageSnapshot button')?.removeAttribute('disabled');},snapshotRetryAt-Date.now());}
+    }
+  }catch(e){if(generation===snapshotGeneration&&eventId===SEL){VisionI18n.setHTML($('#stageSnapshot'),snapshotPrivacyPanel('failed'));}}
+  finally{clearTimeout(timeout);if(generation===snapshotGeneration)snapshotBusy=false;}
+}
+function updateEventStage(d, snap, media) {
+  const snapshot = $('#stageSnapshot'), video = $('#stageVideo');
+  disposeSnapshotPrivacy();SNAP_MEDIA=snap;
+  VisionI18n.setHTML(snapshot, snapshotMarkup(d, snap));
+  if(snap?.privacy?.enabled&&['pending','processing'].includes(snap.privacy.status))snapshotPoll=setTimeout(refreshSnapshotPrivacy,500);
+  let changed = false;
+  const policyChanged=!!media && !!CUR_MEDIA && (Boolean(media.privacy?.enabled)!==Boolean(CUR_MEDIA.privacy?.enabled)||Number(media.privacy?.version||0)!==Number(CUR_MEDIA.privacy?.version||0));
+  if (media && (!CUR_MEDIA || CUR_MEDIA.id !== media.id || policyChanged)) {
+    disposeEventPlayer(); changed = true;
+    CUR_MEDIA = media;
+    VisionI18n.setHTML(video, '<video id="stageVid" controls playsinline preload="metadata" hidden></video><div class="playback-panel" id="playbackPanel" aria-live="polite"><span id="playbackMessage"></span><div><button class="btn sm" id="playbackResume" onclick="resumeVideoPlayback()" hidden data-i18n="按此播放">按此播放</button><button class="btn sm" id="playbackRetry" onclick="retryVideoPlayback()" hidden data-i18n="重試播放">重試播放</button><a class="btn sm" id="videoDownload" data-i18n="下載原片">下載原片</a></div></div>');
+    bindEventVideo($('#stageVid'));
+  } else if (media) {
+    const previous = CUR_MEDIA;
+    CUR_MEDIA = Object.assign({}, CUR_MEDIA, media);
+    // A metadata request started before conversion finished can return an older pending state.
+    if ($('#stageVid')?.getAttribute('src') && previous.playback?.status === 'ready'
+        && ['pending','processing'].includes(media.playback?.status)) {
+      CUR_MEDIA.playback = previous.playback; CUR_MEDIA.playback_url = previous.playback_url;
+    }
+  }
+  else if (CUR_MEDIA) { disposeEventPlayer(); video.replaceChildren(); MEDIA_MODE = 'image'; }
+  let toggle = $('#toShow');
+  if (snap && media && !toggle) {
+    toggle = document.createElement('button'); toggle.id = 'toShow'; toggle.className = 'btn sm';
+    toggle.style.cssText = 'position:absolute;right:10px;bottom:10px;z-index:3';
+    toggle.onclick = toggleMedia; $('#stageBox').append(toggle);
+  } else if ((!snap || !media) && toggle) { toggle.remove(); toggle = null; }
+  if (toggle) VisionI18n.setText(toggle, () => tr(MEDIA_MODE === 'video' ? "返回圖片" : "播放影片"));
+  snapshot.style.display = MEDIA_MODE === 'image' ? '' : 'none';
+  video.style.display = MEDIA_MODE === 'video' ? '' : 'none';
+  if (CUR_MEDIA) {
+    $('#videoDownload').href = downloadMediaUrl(CUR_MEDIA.original_url || CUR_MEDIA.url);
+    VisionI18n.setText($('#videoDownload'),()=>tr(CUR_MEDIA?.privacy?.enabled?'下載遮臉影片':'下載原片'));
+    renderPlaybackNotice();
+    if (MEDIA_MODE === 'video' && (changed || !$('#stageVid').getAttribute('src'))) refreshSelectedPlayback();
+  }
+}
+function playbackMessageKey(status, reason) {
+  if(CUR_MEDIA?.privacy?.enabled && status!=='ready')return faceMediaMessage(status,reason,true);
+  if (status === 'pending' || status === 'processing') return '影片正在準備播放，請稍候。';
+  if (status === 'disabled') return '影片播放準備功能已停用，請聯絡管理員。';
+  if (status === 'unavailable') return '影片播放服務尚未就緒，請聯絡管理員。';
+  if (status === 'failed') return reason === 'source_missing' ? '原始影片不存在，無法準備播放。' : '影片未能準備完成。可稍後重試或下載原片。';
+  return '';
+}
+function renderPlaybackNotice() {
+  if (!CUR_MEDIA || !$('#playbackMessage')) return;
+  const status = CUR_MEDIA.playback?.status || 'pending';
+  const message = CUR_MEDIA.privacy?.enabled&&playbackNotice.includes('下載原片')?'影片播放未能完成，請重試或下載遮臉影片。':playbackNotice || playbackMessageKey(status, CUR_MEDIA.playback?.reason);
+  VisionI18n.setText($('#playbackMessage'), () => {
+    const wait = Math.max(0, Math.ceil((playbackRetryAt - Date.now()) / 1000));
+    return tr(message) + (wait > 0 && status === 'failed' ? ' ' + tr('請在 {0} 秒後重試。', [wait]) : '');
+  });
+  $('#playbackResume').hidden = !playbackResume;
+  $('#playbackRetry').hidden = status !== 'failed' && !playbackNotice;
+  $('#playbackRetry').disabled = playbackBusy || Date.now() < playbackRetryAt;
+  clearTimeout(playbackRetryTimer);
+  if (Date.now() < playbackRetryAt) playbackRetryTimer = setTimeout(renderPlaybackNotice, 1000);
+  $('#playbackPanel').style.display = message ? '' : 'none';
+}
+function clearPlaybackWatchdog() { clearTimeout(playbackWatchdog); playbackWatchdog = null; }
+function watchVideoProgress() {
+  clearPlaybackWatchdog();
+  if (MEDIA_MODE !== 'video' || playbackResume) return;
+  playbackWatchdog = setTimeout(() => {
+    if (MEDIA_MODE !== 'video' || !$('#stageVid')?.getAttribute('src')) return;
+    playbackNotice = '影片載入逾時，請重試播放或下載原片。';
+    playbackResume = false; renderPlaybackNotice();
+  }, 15000);
+}
+function bindEventVideo(v) {
+  v.addEventListener('error', () => {
+    clearPlaybackWatchdog();
+    if (MEDIA_MODE !== 'video' || !v.getAttribute('src')) return;
+    playbackNotice = v.error?.code === 2 ? '影片無法載入，請重試播放或下載原片。' : '影片無法播放，請重試播放或下載原片。';
+    playbackResume = false; renderPlaybackNotice();
+  });
+  ['waiting','stalled','loadstart'].forEach(name => v.addEventListener(name, () => {
+    if (MEDIA_MODE !== 'video' || !v.getAttribute('src') || playbackResume) return;
+    playbackNotice = '影片載入中…'; renderPlaybackNotice(); watchVideoProgress();
+  }));
+  ['playing','timeupdate','canplay','ended'].forEach(name => v.addEventListener(name, () => {
+    if (MEDIA_MODE !== 'video') return;
+    clearPlaybackWatchdog();
+    if (!v.error && !playbackResume) { playbackNotice = ''; renderPlaybackNotice(); }
+  }));
+  v.addEventListener('pause', clearPlaybackWatchdog);
+}
+async function resumeVideoPlayback() {
+  const v = $('#stageVid');
+  if (!v || MEDIA_MODE !== 'video' || !v.getAttribute('src')) return;
+  playbackNotice = ''; playbackResume = false; renderPlaybackNotice(); watchVideoProgress();
+  try { await v.play(); }
+  catch (err) {
+    if (v !== $('#stageVid') || MEDIA_MODE !== 'video' || err.name === 'AbortError') return;
+    clearPlaybackWatchdog();
+    playbackResume = err.name === 'NotAllowedError';
+    playbackNotice = playbackResume ? '瀏覽器已暫停自動播放，請按此播放。' : '影片無法播放，請重試播放或下載原片。';
+    renderPlaybackNotice();
+  }
+}
+function applyPlaybackState(result, reload) {
+  if(result.privacy){const previous=CUR_MEDIA.privacy;CUR_MEDIA.privacy=result.privacy;if(previous&&(Boolean(previous.enabled)!==Boolean(result.privacy.enabled)||Number(previous.version||0)!==Number(result.privacy.version||0))){const v=$('#stageVid');v?.pause();v?.removeAttribute('src');v?.load();reload=true;}VisionI18n.setText($('#videoDownload'),()=>tr(result.privacy.enabled?'下載遮臉影片':'下載原片'));}
+  CUR_MEDIA.playback = {status:result.status, reason:result.reason, retry_after_seconds:result.retry_after_seconds};
+  if (result.original_url) { CUR_MEDIA.original_url = result.original_url; $('#videoDownload').href = downloadMediaUrl(result.original_url); }
+  if (result.viewer_url) CUR_MEDIA.viewer_url = result.viewer_url;
+  if (result.status === 'ready' && result.playback_url) {
+    CUR_MEDIA.playback_url = result.playback_url; CUR_VIDEO = result.playback_url;
+    const v = $('#stageVid');
+    if (MEDIA_MODE === 'video' && (reload || !v.getAttribute('src'))) {
+      playbackNotice = ''; playbackResume = false; playbackRetryAt = 0;
+      if (reload) { v.pause(); v.removeAttribute('src'); v.load(); }
+      v.hidden = false; v.src = result.playback_url; v.load(); resumeVideoPlayback();
+    }
+  } else {
+    playbackNotice = ''; playbackResume = false;
+    playbackRetryAt = Date.now() + Math.max(0, Number(result.retry_after_seconds) || 0) * 1000;
+  }
+  renderPlaybackNotice();
+}
+async function refreshSelectedPlayback(retry = false) {
+  if (!CUR_MEDIA || playbackBusy && retry) return;
+  clearTimeout(playbackPoll); playbackPoll = null;
+  if (playbackAbort) playbackAbort.abort();
+  const controller = new AbortController(); playbackAbort = controller;
+  const generation = ++playbackGeneration, mediaId = CUR_MEDIA.id, eventId = SEL;
+  const url = playbackEndpoint(CUR_MEDIA);
+  playbackBusy = true; renderPlaybackNotice();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const result = await api(url, retry ? {method:'POST',body:JSON.stringify({retry_failed:true}),signal:controller.signal} : {signal:controller.signal});
+    if (generation !== playbackGeneration || eventId !== SEL || mediaId !== CUR_MEDIA?.id) return;
+    applyPlaybackState(result, retry);
+    if (['pending','processing'].includes(result.status)) playbackPoll = setTimeout(refreshSelectedPlayback, 2000);
+  } catch (err) {
+    if (generation !== playbackGeneration || eventId !== SEL || mediaId !== CUR_MEDIA?.id) return;
+    playbackNotice = err.name === 'AbortError' ? '影片狀態查詢逾時，請重試。' : '影片狀態無法讀取，請重試。';
+    playbackResume = false; renderPlaybackNotice();
+  } finally {
+    clearTimeout(timeout);
+    if (generation === playbackGeneration) { playbackBusy = false; renderPlaybackNotice(); }
+  }
+}
+function retryVideoPlayback() {
+  if (playbackBusy || Date.now() < playbackRetryAt) return;
+  refreshSelectedPlayback(true);
+}
+function toggleMedia() {
+  if (!CUR_MEDIA || !$('#stageBox')) return;
+  if (MEDIA_MODE === 'image') {
+    MEDIA_MODE = 'video'; $('#stageSnapshot').style.display = 'none'; $('#stageVideo').style.display = '';
+    if (CUR_MEDIA.playback?.status === 'ready' && CUR_MEDIA.playback_url) applyPlaybackState(Object.assign({}, CUR_MEDIA.playback, {playback_url:CUR_MEDIA.playback_url}), false);
+    else refreshSelectedPlayback();
+    if ($('#stageVid').getAttribute('src')) resumeVideoPlayback();
+  } else {
+    MEDIA_MODE = 'image'; clearPlaybackWatchdog();
+    $('#stageVid')?.pause(); $('#stageVideo').style.display = 'none'; $('#stageSnapshot').style.display = '';
+  }
+  VisionI18n.setText($('#toShow'), () => tr(MEDIA_MODE === 'video' ? "返回圖片" : "播放影片"));
+}
+
+async function act(id, action) {
+  let comment = '';
+  if (action === 'comments' || action === 'resolve' || action === 'false-alarm') {
+    comment = prompt(action === 'comments' ? tr("備註內容") : tr("處理說明（可留空）")) || '';
+    if (action === 'comments' && !comment.trim()) return;
+  }
+  try {
+    await api(`/api/v1/events/${id}/${action}`, { method: 'POST', body: JSON.stringify({ comment }) });
+    toast(tr("已記錄"));
+    await loadEvents(true);
+  } catch (e) { toast(e.message); }
+}
+function exportCsv() { location.href = '/api/v1/events/export.csv?' + q(); }
+
+/* ---------------- 設備 ---------------- */
+async function loadDevices() {
+  let d; try { d = await api('/api/v1/devices'); } catch { return; }
+  DEVICES = d.devices;
+  VisionI18n.setHTML($('#fDev'), "<option value=\"all\" data-i18n=\"全部\">全部</option>" +
+    DEVICES.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join(''));
+  VisionI18n.setHTML($('#devlist'), DEVICES.length ? `<table>
+    <tr><th><span data-i18n="名稱">名稱</span></th><th><span data-i18n="狀態">狀態</span></th><th><span data-i18n="最後 keepalive">最後 keepalive</span></th><th><span data-i18n="攝像機">攝像機</span></th><th><span data-i18n="推送地址">推送地址</span></th><th></th></tr>
+    ${DEVICES.map(x => `<tr>
+      <td><b>${esc(x.name)}</b><div style="color:var(--muted);font-size:12px">${esc(x.tenant_name || '')}${x.source_sid ? ' · sid ' + esc(x.source_sid) : ''}</div></td>
+      <td><span class="tag ${x.status === 'online' ? 'ok' : x.status === 'offline' ? 'bad' : ''}"><span data-i18n-dynamic>${x.status === 'online' ? tr("在線") : x.status === 'offline' ? tr("離線") : tr("未接通")}</span></span></td>
+      <td><span data-i18n-dynamic>${ago(x.last_keepalive_at)}</span></td>
+      <td>${x.camera_count}</td>
+      <td style="min-width:340px">${x.ingest_events_url ? `
+        <div class="keybox"><code>${esc(x.ingest_events_url)}</code>
+          <button class="btn mini" onclick="cp(this,'${esc(x.ingest_events_url)}')"><span data-i18n="複製">複製</span></button></div>
+        <div class="keybox"><code>${esc(x.ingest_files_url)}</code>
+          <button class="btn mini" onclick="cp(this,'${esc(x.ingest_files_url)}')"><span data-i18n="複製">複製</span></button></div>
+        <details style="margin-top:6px"><summary style="cursor:pointer;font-size:11.5px;color:var(--muted)">
+          <span data-i18n="相容格式（設備無法使用上方網址時改用）">相容格式（設備無法使用上方網址時改用）</span></summary>
+        <div class="keybox" style="margin-top:6px"><code>${esc(x.compat_events_url || '')}</code>
+          <button class="btn mini" onclick="cp(this,'${esc(x.compat_events_url || '')}')"><span data-i18n="複製">複製</span></button></div>
+        <div class="keybox"><code>${esc(x.compat_files_url || '')}</code>
+          <button class="btn mini" onclick="cp(this,'${esc(x.compat_files_url || '')}')"><span data-i18n="複製">複製</span></button></div>
+        </details>`
+        : "<span style=\"color:var(--dim)\"><span data-i18n=\"需管理員權限\">需管理員權限</span></span>"}</td>
+      <td style="white-space:nowrap">
+        <button class="btn mini" onclick="editDevice(${x.id})"><span data-i18n="編輯">編輯</span></button>
+        <button class="btn mini" onclick="rotate(${x.id})"><span data-i18n="換金鑰">換金鑰</span></button>
+        <button class="btn mini" onclick="delDevice(${x.id})"><span data-i18n="刪除">刪除</span></button>
+      </td>
+    </tr>`).join('')}</table>`
+    : "<div class=\"empty-state\"><span data-i18n=\"尚未新增任何 AI Server。請先新增一部，再把產生的兩條推送地址填入原廠「系統管理 → 推送管理」。\">尚未新增任何 AI Server。請先新增一部，再把產生的兩條推送地址填入原廠「系統管理 → 推送管理」。</span></div>");
+}
+function cp(btn, txt) {
+  navigator.clipboard.writeText(txt).then(() => { VisionI18n.setText(btn, () => tr("已複製"));
+    setTimeout(() => VisionI18n.setText(btn, () => tr("複製")), 1500); });
+}
+function showAddDevice() {
+  VisionI18n.setHTML($('#addDevice'), `<div class="card" style="margin-bottom:16px"><div class="body">
+    <div class="filters">
+      <div class="field"><label><span data-i18n="名稱">名稱</span></label><input id="ndName" placeholder="例：荃灣分店 VLM Server" data-i18n-placeholder="例：荃灣分店 VLM Server"></div>
+      <div class="field"><label><span data-i18n="型號">型號</span></label><input id="ndModel" placeholder="VLM Server"></div>
+      <div class="field"><label><span data-i18n="原廠後台網址">原廠後台網址</span></label><input id="ndAdmin" placeholder="https://vlm1.bluing.tech"></div>
+      <div class="field"><label><span data-i18n="來源 IP 白名單">來源 IP 白名單</span></label><input id="ndIps" placeholder="逗號分隔，留空即不限" data-i18n-placeholder="逗號分隔，留空即不限"></div>
+      <button class="btn primary" onclick="addDevice()"><span data-i18n="建立並產生金鑰">建立並產生金鑰</span></button>
+      <button class="btn" onclick="$('#addDevice').innerHTML=''"><span data-i18n="取消">取消</span></button>
+    </div></div></div>`);
+}
+async function addDevice() {
+  try {
+    const j = await api('/api/v1/devices', { method: 'POST', body: JSON.stringify({
+      name: $('#ndName').value, model: $('#ndModel').value,
+      admin_base_url: $('#ndAdmin').value, ip_allowlist: $('#ndIps').value }) });
+    VisionI18n.setHTML($('#addDevice'), `<div class="card" style="margin-bottom:16px"><div class="body">
+      <p style="margin:0 0 10px"><span data-i18n="請在原廠「系統管理 → 推送管理」分別填入以下兩條地址：">請在原廠「系統管理 → 推送管理」分別填入以下兩條地址：</span></p>
+      <div class="keybox"><code>${esc(j.ingest_events_url)}</code>
+        <button class="btn mini" onclick="cp(this,'${esc(j.ingest_events_url)}')"><span data-i18n="複製">複製</span></button></div>
+      <div style="color:var(--muted);font-size:12px;margin:2px 0 10px"><span data-i18n="HTTP 推送地址（消息）">HTTP 推送地址（消息）</span></div>
+      <div class="keybox"><code>${esc(j.ingest_files_url)}</code>
+        <button class="btn mini" onclick="cp(this,'${esc(j.ingest_files_url)}')"><span data-i18n="複製">複製</span></button></div>
+      <div style="color:var(--muted);font-size:12px;margin-top:2px"><span data-i18n="HTTP 文件接收地址（圖片及影片）">HTTP 文件接收地址（圖片及影片）</span></div>
+    </div></div>`);
+    await loadDevices();
+  } catch (e) { toast(e.message); }
+}
+function editDevice(id) {
+  const x = DEVICES.find(d => d.id === id);
+  if (!x) return;
+  VisionI18n.setHTML($('#addDevice'), `<div class="card" style="margin-bottom:16px"><div class="body">
+    <h3 style="margin:0 0 12px;font-size:14px"><span data-i18n="編輯：">編輯：</span>${esc(x.name)}</h3>
+    <div class="filters">
+      <div class="field"><label><span data-i18n="名稱">名稱</span></label>
+        <input id="edName" value="${esc(x.name || '')}" placeholder="例：觀塘地盤 VLM #1" data-i18n-placeholder="例：觀塘地盤 VLM #1"></div>
+      <div class="field"><label><span data-i18n="型號">型號</span></label>
+        <input id="edModel" value="${esc(x.model || '')}" placeholder="VLM Server 第二代" data-i18n-placeholder="VLM Server 第二代"></div>
+      <div class="field"><label><span data-i18n="原廠後台網址">原廠後台網址</span></label>
+        <input id="edAdmin" value="${esc(x.admin_base_url || '')}" placeholder="http://192.168.2.175:6789"></div>
+      <div class="field"><label><span data-i18n="媒體網址">媒體網址</span></label>
+        <input id="edMedia" value="${esc(x.media_base_url || '')}" placeholder="http://192.168.2.175:6789"></div>
+      <div class="field"><label><span data-i18n="來源 IP 白名單">來源 IP 白名單</span></label>
+        <input id="edIps" value="${esc(x.ip_allowlist || '')}" placeholder="逗號分隔，留空即不限" data-i18n-placeholder="逗號分隔，留空即不限"></div>
+      <div class="field" style="min-width:220px"><label><span data-i18n="備註">備註</span></label>
+        <input id="edNote" value="${esc(x.note || '')}"></div>
+    </div>
+    <h4 style="margin:16px 0 8px;font-size:13px;border-top:1px solid var(--edge);padding-top:14px">
+      <span data-i18n="即時畫面（預設關閉）">即時畫面（預設關閉）</span></h4>
+    <div class="filters">
+      <div class="field"><label><span data-i18n="啟用">啟用</span></label><select id="edLive">
+        <option value="0" ${!x.live_enabled ? 'selected' : ''} data-i18n="停用">停用</option>
+        <option value="1" ${x.live_enabled ? 'selected' : ''} data-i18n="啟用">啟用</option></select></div>
+      <div class="field" style="min-width:230px"><label><span data-i18n="對外位址（瀏覽器連得到）">對外位址（瀏覽器連得到）</span></label>
+        <input id="edLiveUrl" value="${esc(x.live_base_url || '')}" placeholder="https://vlm1.bluing.tech"></div>
+      <div class="field"><label><span data-i18n="串流位址 sip">串流位址 sip</span></label>
+        <input id="edLiveSip" value="${esc(x.live_sip || '')}" placeholder="留空則沿用上欄" data-i18n-placeholder="留空則沿用上欄"></div>
+      <div class="field"><label><span data-i18n="原廠帳號">原廠帳號</span></label>
+        <input id="edLiveUser" value="${esc(x.live_username || '')}" placeholder="admin"></div>
+      <div class="field"><label><span data-i18n="原廠密碼">原廠密碼</span></label>
+        <input id="edLivePw" type="password" placeholder="${x.live_password_set ? tr("已設定，留空不變") : tr("未設定")}" data-i18n-placeholder-dynamic></div>
+      <button class="btn primary" onclick="saveDevice(${id})"><span data-i18n="儲存">儲存</span></button>
+      <button class="btn" onclick="$('#addDevice').innerHTML=''"><span data-i18n="取消">取消</span></button>
+    </div>
+    <p class="hint" style="margin-top:4px">
+      <span data-i18n="名稱建議填能辨識機器的名字（例如「觀塘地盤 VLM #1」），公司名應設在「客戶與用戶」那一層。">名稱建議填能辨識機器的名字（例如「觀塘地盤 VLM #1」），公司名應設在「客戶與用戶」那一層。</span></p>
+  </div></div>`);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function saveDevice(id) {
+  try {
+    const body = {
+      name: $('#edName').value.trim(), model: $('#edModel').value.trim(),
+      admin_base_url: $('#edAdmin').value.trim(), media_base_url: $('#edMedia').value.trim(),
+      ip_allowlist: $('#edIps').value.trim(), note: $('#edNote').value.trim(),
+      live_enabled: +$('#edLive').value,
+      live_base_url: $('#edLiveUrl').value.trim(),
+      live_sip: $('#edLiveSip').value.trim(),
+      live_username: $('#edLiveUser').value.trim() };
+    // 密碼留空代表不變，避免每次編輯都要重打
+    if ($('#edLivePw').value) body.live_password = $('#edLivePw').value;
+    await api('/api/v1/devices/' + id, { method: 'PATCH', body: JSON.stringify(body) });
+    VisionI18n.setHTML($('#addDevice'), '');
+    toast(tr("已更新"));
+    loadDevices();
+  } catch (e) { toast(e.message); }
+}
+
+async function delDevice(id) {
+  const x = DEVICES.find(d => d.id === id);
+  if (!x) return;
+  // 先試探性刪除：後端會回報影響範圍，未確認前不會動任何資料
+  let r;
+  try {
+    r = await fetch('/api/v1/devices/' + id, { method: 'DELETE' });
+  } catch (e) { return toast(tr("連線失敗")); }
+
+  if (r.status === 409) {
+    const d = await r.json();
+    const c = d.counts;
+    const msg = `${tr("刪除「")}${d.name}${tr("」會一併永久刪除：\n\n")}` +
+      `${tr("　事件　")}${c.events}${tr(" 宗\n　鏡頭　")}${c.cameras}${tr(" 個\n　媒體檔　")}${c.media}${tr(" 個\n\n")}` +
+      `${tr("此操作無法復原。確定要繼續嗎？")}`;
+    if (!confirm(msg)) return;
+    if (!confirm(tr("再確認一次：所有歷史事件與截圖影片都會消失，且無法還原。"))) return;
+    try {
+      const j = await api('/api/v1/devices/' + id + '?purge=1', { method: 'DELETE' });
+      toast(`${tr("已刪除，移除 ")}${j.deleted.events}${tr(" 宗事件、")}${j.files_removed}${tr(" 個檔案")}`);
+    } catch (e) { return toast(e.message); }
+  } else if (r.ok) {
+    toast(tr("已刪除"));
+  } else {
+    const j = await r.json().catch(() => ({}));
+    return toast(VisionI18n.error(j.detail) || ('HTTP ' + r.status));
+  }
+  loadDevices();
+}
+
+async function rotate(id) {
+  if (!confirm(tr("更換金鑰後，原廠現有的推送地址會即時失效，需要重新填寫。是否繼續？"))) return;
+  try { await api(`/api/v1/devices/${id}/rotate-key`, { method: 'POST' });
+    toast(tr("已產生新金鑰，請記得更新原廠設定")); await loadDevices();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------------- 攝像機 ---------------- */
+async function loadCameras() {
+  let d; try { d = await api('/api/v1/cameras'); } catch { return; }
+  VisionI18n.setHTML($('#camlist'), d.cameras.length ? `<table>
+    <tr><th><span data-i18n="原廠 vid">原廠 vid</span></th><th><span data-i18n="原廠名稱">原廠名稱</span></th><th><span data-i18n="Bluing 名稱">Bluing 名稱</span></th><th>AI Server</th><th><span data-i18n="最後事件">最後事件</span></th></tr>
+    ${d.cameras.map(c => `<tr>
+      <td class="mono">${esc(c.source_vid)}</td>
+      <td>${esc(c.source_name || '—')}</td>
+      <td><input value="${esc(c.display_name || '')}" placeholder="自訂名稱"
+           onchange="renameCam(${c.id}, this.value)" style="max-width:220px" data-i18n-placeholder="自訂名稱"></td>
+      <td>${esc(c.server_name || '')}</td>
+      <td><span data-i18n-dynamic>${ago(c.last_event_at)}</span></td></tr>`).join('')}</table>`
+    : "<div class=\"empty-state\"><span data-i18n=\"尚未收到任何事件，因此仍未有攝像機記錄。\">尚未收到任何事件，因此仍未有攝像機記錄。</span></div>");
+}
+async function renameCam(id, name) {
+  try { await api('/api/v1/cameras/' + id, { method: 'PATCH',
+    body: JSON.stringify({ display_name: name }) }); toast(tr("已更新"));
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------------- 即時畫面 ---------------- */
+let LIVE_TIMER = null, LIVE_SERVERS = [];
+
+async function loadLive() {
+  clearLive();
+  let d; try { d = await api('/api/v1/live/servers'); } catch (e) {
+    VisionI18n.setHTML($('#liveBody'), `<div class="card"><div class="empty-state"><span data-i18n-error="${esc(e.message)}">${esc(e.message)}</span></div></div>`);
+    return; }
+  LIVE_SERVERS = d.servers;
+  if (!LIVE_SERVERS.length) {
+    VisionI18n.setHTML($('#liveBody'), `<div class="card"><div class="empty-state">
+      <span data-i18n="沒有可檢視的主機。">沒有可檢視的主機。</span><br><span data-i18n="即時畫面須由管理員在「設備管理」逐部啟用，並在「客戶與用戶」逐個帳號授權。">即時畫面須由管理員在「設備管理」逐部啟用，並在「客戶與用戶」逐個帳號授權。</span>
+    </div></div>`);
+    return;
+  }
+  VisionI18n.setHTML($('#liveBody'), `
+    <div class="card" style="margin-bottom:16px"><div class="body">
+      <div class="filters" style="margin:0">
+        <div class="field"><label><span data-i18n="分析主機">分析主機</span></label><select id="lvSrv" onchange="renderCams()">
+          ${LIVE_SERVERS.map(x => `<option value="${x.id}">${esc(x.name)}${x.site_name ? '（' + esc(x.site_name) + '）' : ''}</option>`).join('')}
+        </select></div>
+        <div class="field" style="min-width:280px"><label><span data-i18n="鏡頭（最多 9 個）">鏡頭（最多 9 個）</span></label>
+          <div id="lvCams" style="max-height:96px;overflow:auto;padding:4px 0"></div></div>
+        <button class="btn primary" onclick="openLive()"><span data-i18n="開啟畫面">開啟畫面</span></button>
+        <button class="btn" onclick="clearLive()"><span data-i18n="關閉">關閉</span></button>
+      </div>
+    </div></div>
+    <div id="liveStage"></div>`);
+  renderCams();
+}
+
+function renderCams() {
+  const srv = LIVE_SERVERS.find(x => x.id === +$('#lvSrv').value);
+  if (!srv) return;
+  VisionI18n.setHTML($('#lvCams'), srv.cameras.length
+    ? srv.cameras.map((c, i) => `<label style="display:block;font-size:13px">
+        <input type="checkbox" value="${c.id}" ${i < 4 ? 'checked' : ''}
+          style="width:auto;margin-right:6px">${esc(c.display_name || c.source_name || c.source_vid)}</label>`).join('')
+    : "<span style=\"color:var(--muted);font-size:12.5px\"><span data-i18n=\"尚未有鏡頭記錄\">尚未有鏡頭記錄</span></span>");
+}
+
+async function openLive() {
+  const id = +$('#lvSrv').value;
+  const ids = [...document.querySelectorAll('#lvCams input:checked')].map(x => +x.value);
+  if (!ids.length) return toast(tr("請至少選擇一個鏡頭"));
+  VisionI18n.setHTML($('#liveStage'), `<div class="card"><div class="empty-state"><span data-i18n="連線中…">連線中…</span></div></div>`);
+  let s;
+  try {
+    s = await api('/api/v1/live/session/' + id, { method: 'POST',
+      body: JSON.stringify({ camera_ids: ids }) });
+  } catch (e) {
+    VisionI18n.setHTML($('#liveStage'), `<div class="card"><div class="empty-state"><span data-i18n-error="${esc(e.message)}">${esc(e.message)}</span></div></div>`);
+    return;
+  }
+  // 先載入帶 token 的登入網址建立工作階段，再切去 /m4，否則 iframe 會被要求登入
+  VisionI18n.setHTML($('#liveStage'), `<div class="card">
+    <h3><span data-i18n="即時畫面">即時畫面</span> <span id="lvLeft" style="float:right;font-weight:400;color:var(--muted)"></span></h3>
+    <iframe id="lvFrame" src="${esc(s.login_url)}" style="width:100%;height:66vh;border:0;
+      background:#05090D;display:block"></iframe>
+    <div class="in" style="border-top:1px solid var(--edge);font-size:12px;color:var(--muted)">
+      <span data-i18n="畫面直接由分析主機傳送，不經平台儲存。關閉分頁或逾時後連線即中止。">畫面直接由分析主機傳送，不經平台儲存。關閉分頁或逾時後連線即中止。</span>
+    </div></div>`);
+
+  const f = $('#lvFrame');
+  let switched = false;
+  f.onload = () => {
+    if (!switched) {           // 第一次載入是登入頁，之後切去 /m4
+      switched = true;
+      setTimeout(() => { f.src = s.frame_url; }, 400);
+      return;
+    }
+    // /m4 載入完成後才可以送 postMessage
+    setTimeout(() => {
+      try {
+        f.contentWindow.postMessage(JSON.stringify(s.update_message), '*');
+        f.contentWindow.postMessage(JSON.stringify(s.enable_message), '*');
+      } catch (err) { toast(tr("無法與畫面通訊：") + err.message); }
+    }, 1200);
+  };
+
+  let left = s.ttl_seconds || 300;
+  clearInterval(LIVE_TIMER);
+  LIVE_TIMER = setInterval(() => {
+    left -= 1;
+    const el = $('#lvLeft');
+    if (el) VisionI18n.setText(el, () => `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}${tr(" 後自動關閉")}`);
+    if (left <= 0) { clearLive(); toast(tr("即時畫面已自動關閉")); }
+  }, 1000);
+}
+
+function clearLive() {
+  clearInterval(LIVE_TIMER); LIVE_TIMER = null;
+  const st = $('#liveStage'); if (st) VisionI18n.setHTML(st, '');
+}
+
+// 原廠 iframe 會把事件經 postMessage 送出，收到就提示一下
+window.addEventListener('message', ev => {
+  let m; try { m = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; }
+  if (m && m.event === 'start' && $('#p-live').classList.contains('on')) {
+    toast(tr("畫面偵測到新事件"));
+  }
+});
+
+/* ---------------- 更改自己的密碼 ---------------- */
+function myPw() {
+  const d = document.createElement('div');
+  d.id = 'pwModal';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;' +
+    'place-items:center;z-index:80';
+  VisionI18n.setHTML(d, `<div class="card" style="width:min(380px,calc(100vw - 32px))">
+    <h3><span data-i18n="更改我的密碼">更改我的密碼</span></h3>
+    <div class="body">
+      <div class="field"><label><span data-i18n="目前密碼">目前密碼</span></label>
+        <input id="mpOld" type="password" autocomplete="current-password"></div>
+      <div class="field"><label><span data-i18n="新密碼（至少 10 個字元）">新密碼（至少 10 個字元）</span></label>
+        <input id="mpNew" type="password" autocomplete="new-password"></div>
+      <div class="field"><label><span data-i18n="再次輸入新密碼">再次輸入新密碼</span></label>
+        <input id="mpNew2" type="password" autocomplete="new-password"></div>
+      <div class="err" id="mpErr"></div>
+      <div class="btnrow">
+        <button class="btn primary" onclick="saveMyPw()"><span data-i18n="確定">確定</span></button>
+        <button class="btn" onclick="document.getElementById('pwModal').remove()"><span data-i18n="取消">取消</span></button>
+      </div>
+      <p class="hint"><span data-i18n="改完你仍然保持登入，其他裝置上的登入會失效。">改完你仍然保持登入，其他裝置上的登入會失效。</span></p>
+    </div></div>`);
+  document.body.appendChild(d);
+  d.addEventListener('click', e => { if (e.target === d) d.remove(); });
+  $('#mpOld').focus();
+  $('#mpNew2').addEventListener('keydown', e => { if (e.key === 'Enter') saveMyPw(); });
+}
+
+async function saveMyPw() {
+  const o = $('#mpOld').value, n = $('#mpNew').value, n2 = $('#mpNew2').value;
+  const err = $('#mpErr');
+  if (n.length < 10) return VisionI18n.setText(err, () => tr("新密碼至少 10 個字元"));
+  if (n !== n2) return VisionI18n.setText(err, () => tr("兩次輸入的新密碼不一致"));
+  if (n === o) return VisionI18n.setText(err, () => tr("新密碼不可與目前密碼相同"));
+  VisionI18n.setText(err, () => '');
+  try {
+    await api('/api/v1/me/password', { method: 'POST',
+      body: JSON.stringify({ old: o, new: n }) });
+    $('#pwModal').remove();
+    toast(tr("密碼已更改"));
+  } catch (e) { VisionI18n.setText(err, () => VisionI18n.error(e.message)); }
+}
+
+/* ---------------- 客戶與用戶 ---------------- */
+let TENANTS = [], ROLES = [], CAN_PICK_TENANT = false;
+
+function isLocked(x) {
+  return x.locked_until && new Date(x.locked_until) > new Date();
+}
+
+async function loadUsers() {
+  let d, t;
+  try {
+    d = await api('/api/v1/users');
+    t = await api('/api/v1/tenants');
+  } catch (e) {
+    VisionI18n.setHTML($('#usersBody'), `<div class="card"><div class="empty-state"><span data-i18n-error="${esc(e.message)}">${esc(e.message)}</span></div></div>`);
+    return;
+  }
+  TENANTS = t.tenants; ROLES = d.assignable_roles; CAN_PICK_TENANT = d.can_pick_tenant;FACE_USERS=d.users||[];
+  const roleLabel = c => VisionI18n.role(c, (ROLES.find(r => r.code === c) || {}).label);
+
+  VisionI18n.setHTML($('#usersBody'), `
+    ${CAN_PICK_TENANT ? `<div class="card" style="margin-bottom:18px">
+      <h3><span data-i18n="客戶">客戶</span></h3>
+      <table><tr><th><span data-i18n="名稱">名稱</span></th><th><span data-i18n="代號">代號</span></th><th><span data-i18n="媒體保存期">媒體保存期</span></th><th><span data-i18n="用戶數">用戶數</span></th></tr>
+        ${TENANTS.map(x => `<tr><td><b>${esc(x.name)}</b></td><td class="mono">${esc(x.code)}</td>
+          <td>${x.media_retention_days} <span data-i18n="日">日</span></td>
+          <td>${d.users.filter(u => u.tenant_id === x.id).length}</td></tr>`).join('')}
+      </table>
+      <div class="in" style="border-top:1px solid var(--edge)">
+        <div class="filters" style="margin:0">
+          <div class="field"><label><span data-i18n="新客戶名稱">新客戶名稱</span></label><input id="tnName" placeholder="例：新鴻基地產" data-i18n-placeholder="例：新鴻基地產"></div>
+          <div class="field"><label><span data-i18n="代號">代號</span></label><input id="tnCode" placeholder="shk"></div>
+          <div class="field"><label><span data-i18n="媒體保存期（日）">媒體保存期（日）</span></label><input id="tnDays" value="90"></div>
+          <button class="btn" onclick="saveTenant()"><span data-i18n="新增客戶">新增客戶</span></button>
+        </div>
+      </div></div>` : ''}
+
+    <div style="margin-bottom:14px"><button class="btn primary" onclick="showAddUser()"><span data-i18n="新增用戶">新增用戶</span></button></div>
+    <div id="userNew"></div>
+
+    <div class="card"><h3><span data-i18n="用戶">用戶</span></h3>
+      <table>
+        <tr><th><span data-i18n="帳號">帳號</span></th><th><span data-i18n="姓名">姓名</span></th><th><span data-i18n="所屬客戶">所屬客戶</span></th><th><span data-i18n="角色">角色</span></th><th><span data-i18n="狀態">狀態</span></th><th><span data-i18n="最後登入">最後登入</span></th><th></th></tr>
+        ${d.users.map(x => `<tr>
+          <td class="mono">${esc(x.username)}</td>
+          <td>${esc(x.display_name || '')}</td>
+          <td>${x.tenant_id ? esc(x.tenant_name || '') :
+            "<span style=\"color:var(--muted)\"><span data-i18n=\"跨客戶（可見全部）\">跨客戶（可見全部）</span></span>"}</td>
+          <td><span data-i18n-dynamic>${esc(roleLabel(x.role))}</span></td>
+          <td><span class="tag ${x.status === 'active' ? 'ok' : 'bad'}"><span data-i18n-dynamic>${x.status === 'active' ? tr("啟用") : tr("停用")}</span></span>${x.must_change_password ? "<span class=\"tag wait\" style=\"margin-left:5px\"><span data-i18n=\"未改密碼\">未改密碼</span></span>" : ''}${isLocked(x) ? `<button class="btn mini" style="margin-left:5px"
+              onclick="unlockUser(${x.id})" title="連續登入失敗已被鎖定，按此解除" data-i18n-title="連續登入失敗已被鎖定，按此解除"><span data-i18n="已鎖定・解鎖">已鎖定・解鎖</span></button>` : ''}</td>
+          <td><span data-i18n-dynamic>${x.last_login_at ? ago(x.last_login_at) : tr("從未")}</span></td>
+          <td style="white-space:nowrap">
+            <button class="btn mini" onclick="openFacePermissions(${x.id},this)"><span data-i18n="功能權限">功能權限</span></button>
+            <button class="btn mini" onclick="toggleLive(${x.id},${x.can_view_live ? 1 : 0})"
+              ${x.role === 'super_admin' || x.role === 'support' ? "disabled title=\"跨客戶角色一律可看\" data-i18n-title=\"跨客戶角色一律可看\"" : ''}>
+              <span data-i18n-dynamic>${x.can_view_live || x.role === 'super_admin' || x.role === 'support'
+                ? tr("可看即時畫面") : tr("不可看即時畫面")}</span></button>
+            <button class="btn mini" onclick="pwPanel(${x.id},'${esc(x.username)}',${ME && ME.id === x.id ? 1 : 0})"><span data-i18n="改密碼">改密碼</span></button>
+            <button class="btn mini" onclick="toggleUser(${x.id},'${x.status}')"><span data-i18n-dynamic>${x.status === 'active' ? tr("停用") : tr("啟用")}</span></button>
+          </td></tr>`).join('')}
+      </table>
+    </div>`);
+}
+
+function showAddUser() {
+  VisionI18n.setHTML($('#userNew'), `<div class="card" style="margin-bottom:16px"><div class="body">
+    <div class="filters">
+      <div class="field"><label><span data-i18n="帳號">帳號</span></label><input id="usName" placeholder="英數字，登入用" data-i18n-placeholder="英數字，登入用"></div>
+      <div class="field"><label><span data-i18n="姓名">姓名</span></label><input id="usDisp" placeholder="陳大文" data-i18n-placeholder="陳大文"></div>
+      ${CAN_PICK_TENANT ? `<div class="field"><label><span data-i18n="所屬客戶">所屬客戶</span></label><select id="usTenant">
+        ${TENANTS.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}
+      </select></div>` : ''}
+      <div class="field"><label><span data-i18n="角色">角色</span></label><select id="usRole">
+        ${ROLES.map(r => `<option value="${r.code}" data-i18n-dynamic>${esc(VisionI18n.role(r.code, r.label))}</option>`).join('')}
+      </select></div>
+      <button class="btn primary" onclick="saveUser()"><span data-i18n="建立">建立</span></button>
+      <button class="btn" onclick="$('#userNew').innerHTML=''"><span data-i18n="取消">取消</span></button>
+    </div>
+    <p class="hint" style="margin-top:4px">
+      <span data-i18n="系統會自動產生一次性密碼。跨客戶角色不會綁定客戶，其餘角色只看得到所選客戶的資料。">系統會自動產生一次性密碼。跨客戶角色不會綁定客戶，其餘角色只看得到所選客戶的資料。</span></p>
+  </div></div>`);
+}
+
+async function saveUser() {
+  try {
+    const body = { username: $('#usName').value, display_name: $('#usDisp').value,
+                   role: $('#usRole').value };
+    if (CAN_PICK_TENANT && $('#usTenant')) body.tenant_id = +$('#usTenant').value;
+    const j = await api('/api/v1/users', { method: 'POST', body: JSON.stringify(body) });
+    VisionI18n.setHTML($('#userNew'), `<div class="card" style="margin-bottom:16px"><div class="body">
+      <p style="margin:0 0 10px"><span data-i18n="用戶已建立。請把以下一次性密碼交給對方，對方首次登入後必須自行更改。">用戶已建立。請把以下一次性密碼交給對方，對方首次登入後必須自行更改。</span></p>
+      <div class="keybox"><code>${esc(j.username)} / ${esc(j.password)}</code>
+        <button class="btn mini" onclick="cp(this,'${esc(j.username)} / ${esc(j.password)}')"><span data-i18n="複製">複製</span></button></div>
+      <p class="hint" style="margin-top:8px"><span data-i18n="這個密碼只會顯示一次。">這個密碼只會顯示一次。</span></p>
+    </div></div>`);
+    loadUsers();
+  } catch (e) { toast(e.message); }
+}
+
+async function saveTenant() {
+  try {
+    await api('/api/v1/tenants', { method: 'POST', body: JSON.stringify({
+      name: $('#tnName').value, code: $('#tnCode').value,
+      media_retention_days: +$('#tnDays').value || 90 }) });
+    toast(tr("客戶已新增"));
+    loadUsers();
+  } catch (e) { toast(e.message); }
+}
+
+function pwPanel(id, name, isSelf) {
+  VisionI18n.setHTML($('#userNew'), `<div class="card" style="margin-bottom:16px"><div class="body">
+    <h3 style="margin:0 0 12px;font-size:14px"><span data-i18n="更改密碼：">更改密碼：</span>${esc(name)}<span data-i18n-dynamic>${isSelf ? tr("（你自己）") : ''}</span></h3>
+    <div class="filters" style="align-items:flex-end">
+      <div class="field" style="min-width:260px"><label><span data-i18n="新密碼（至少 10 個字元）">新密碼（至少 10 個字元）</span></label>
+        <input id="pwNew" type="text" placeholder="自行輸入，或按右邊產生" data-i18n-placeholder="自行輸入，或按右邊產生"></div>
+      <button class="btn" onclick="genPw()"><span data-i18n="產生隨機密碼">產生隨機密碼</span></button>
+      <button class="btn primary" onclick="savePw(${id},${isSelf ? 1 : 0})"><span data-i18n="確定更改">確定更改</span></button>
+      <button class="btn" onclick="$('#userNew').innerHTML=''"><span data-i18n="取消">取消</span></button>
+    </div>
+    <p class="hint" style="margin-top:4px"><span data-i18n-dynamic>${isSelf
+      ? tr("改完你仍然保持登入，其他裝置上的登入會失效。")
+      : tr("改完對方會即時被登出，需用新密碼重新登入。請自行把密碼交給對方。")}</span></p>
+    <div id="pwResult"></div>
+  </div></div>`);
+  $('#pwNew').focus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function genPw() {
+  const cs = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const a = new Uint32Array(14);
+  crypto.getRandomValues(a);
+  $('#pwNew').value = [...a].map(n => cs[n % cs.length]).join('');
+}
+
+async function savePw(id, isSelf) {
+  const pw = $('#pwNew').value.trim();
+  if (pw.length < 10) return toast(tr("密碼至少 10 個字元"));
+  try {
+    await api('/api/v1/users/' + id, { method: 'PATCH',
+      body: JSON.stringify({ new_password: pw }) });
+    VisionI18n.setHTML($('#pwResult'), `<div style="margin-top:12px;padding:12px;
+      border:1px solid var(--ok);border-radius:3px">
+      <div style="margin-bottom:8px"><span data-i18n="密碼已更改。">密碼已更改。</span><span data-i18n-dynamic>${isSelf
+        ? tr("你仍然保持登入。") : tr("請把以下密碼交給對方：")}</span></div>
+      <div class="keybox"><code>${esc(pw)}</code>
+        <button class="btn mini" onclick="cp(this,'${esc(pw)}')"><span data-i18n="複製">複製</span></button></div>
+    </div>`);
+    loadUsers();
+  } catch (e) { toast(e.message); }
+}
+
+async function unlockUser(id) {
+  try {
+    await api('/api/v1/users/' + id, { method: 'PATCH',
+      body: JSON.stringify({ unlock: true }) });
+    toast(tr("已解除鎖定"));
+    loadUsers();
+  } catch (e) { toast(e.message); }
+}
+
+async function toggleLive(id, cur) {
+  try {
+    await api('/api/v1/users/' + id, { method: 'PATCH',
+      body: JSON.stringify({ can_view_live: cur ? 0 : 1 }) });
+    toast(cur ? tr("已收回即時畫面權限") : tr("已授予即時畫面權限"));
+    loadUsers();
+  } catch (e) { toast(e.message); }
+}
+
+async function toggleUser(id, status) {
+  try {
+    await api('/api/v1/users/' + id, { method: 'PATCH',
+      body: JSON.stringify({ status: status === 'active' ? 'disabled' : 'active' }) });
+    loadUsers();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------------- 現場機 / 上行同步 ---------------- */
+async function loadEdge() {
+  let d; try { d = await api('/api/v1/sync/status'); } catch (e) {
+    VisionI18n.setHTML($('#edgeBody'), `<div class="card"><div class="empty-state"><span data-i18n-error="${esc(e.message)}">${esc(e.message)}</span></div></div>`);
+    return; }
+
+  if (d.role === 'edge') {
+    // 本機為現場機：顯示積壓數量與上行狀態
+    VisionI18n.setText($('#edgeTitle'), () => tr("上行同步"));
+    VisionI18n.setText($('#edgeSub'), () => tr("本機為現場機。沒有網絡時仍會照常接收事件及發出告警，恢復網絡後會自動補傳。"));
+    const on = d.online;
+    VisionI18n.setHTML($('#edgeBody'), `
+      <div class="kpis">
+        <div class="kpi ${on ? '' : 'bad'}"><div class="n"><span data-i18n-dynamic>${on ? tr("已連線") : tr("離線")}</span></div>
+          <div class="l"><span data-i18n="與雲端連接">與雲端連接</span></div></div>
+        <div class="kpi ${d.pending_events > 200 ? 'attn' : ''}"><div class="n">${d.pending_events}</div>
+          <div class="l"><span data-i18n="待補傳事件">待補傳事件</span></div></div>
+        <div class="kpi"><div class="n">${d.pending_media}</div><div class="l"><span data-i18n="待補傳媒體">待補傳媒體</span></div></div>
+        <div class="kpi"><div class="n">${d.synced_events}</div><div class="l"><span data-i18n="已同步事件">已同步事件</span></div></div>
+      </div>
+      <div class="card" style="margin-bottom:16px"><div class="body">
+        <dl style="margin:0;font-size:13px">
+          <div><span data-i18n="場地：">場地：</span>${esc(d.site_name || tr("未設定"))}</div>
+          <div style="margin-top:5px"><span data-i18n="上游：">上游：</span><span class="mono">${esc(d.upstream_url || tr("未設定（純離線模式）"))}</span></div>
+          <div style="margin-top:5px"><span data-i18n="最後成功：">最後成功：</span>${d.last_ok ? fmt(d.last_ok) : tr("未曾成功")}</div>
+          ${d.last_error ? `<div style="margin-top:5px;color:var(--alert)"><span data-i18n="最後錯誤：">最後錯誤：</span><span data-i18n-error="${esc(d.last_error)}">${esc(d.last_error)}</span></div>` : ''}
+        </dl>
+        <div class="btnrow" style="margin-top:14px">
+          <button class="btn primary" onclick="runSync(this)"><span data-i18n="立即同步">立即同步</span></button>
+        </div>
+      </div></div>
+      <div class="card"><h3><span data-i18n="同步紀錄">同步紀錄</span></h3>${(d.recent || []).length ? `<table>
+        <tr><th><span data-i18n="時間">時間</span></th><th><span data-i18n="結果">結果</span></th><th><span data-i18n="事件">事件</span></th><th><span data-i18n="媒體">媒體</span></th><th><span data-i18n="備註">備註</span></th></tr>
+        ${d.recent.map(r => `<tr><td>${fmt(r.created_at)}</td>
+          <td><span class="tag ${r.ok ? 'ok' : 'bad'}"><span data-i18n-dynamic>${r.ok ? tr("成功") : tr("失敗")}</span></span></td>
+          <td>${r.events_sent}</td><td>${r.media_sent}</td>
+          <td style="color:var(--muted)"><span data-i18n-error="${esc(r.detail || '')}">${esc(r.detail || '')}</span></td></tr>`).join('')}</table>`
+        : "<div class=\"empty-state\"><span data-i18n=\"未有同步紀錄\">未有同步紀錄</span></div>"}</div>`);
+    return;
+  }
+
+  // 本機為雲端：顯示各現場機狀態
+  VisionI18n.setText($('#edgeTitle'), () => tr("現場機"));
+  VisionI18n.setText($('#edgeSub'), () => tr("離線場地的本地平台。新增場地後，請把 site_key 填入該現場機的 config.yaml。"));
+  let e2; try { e2 = await api('/api/v1/edge-sites'); } catch { e2 = { edge_sites: [] }; }
+  VisionI18n.setHTML($('#edgeBody'), `
+    <div style="margin-bottom:14px"><button class="btn primary" onclick="addEdge()"><span data-i18n="新增現場機">新增現場機</span></button></div>
+    <div id="edgeNew"></div>
+    <div class="card">${e2.edge_sites.length ? `<table>
+      <tr><th><span data-i18n="場地">場地</span></th><th><span data-i18n="狀態">狀態</span></th><th><span data-i18n="最後同步">最後同步</span></th><th><span data-i18n="已收事件">已收事件</span></th><th><span data-i18n="已收媒體">已收媒體</span></th><th>site_key</th></tr>
+      ${e2.edge_sites.map(x => {
+        const stale = !x.last_sync_at || (Date.now() - new Date(x.last_sync_at)) > 3600000;
+        return `<tr><td><b>${esc(x.name)}</b></td>
+          <td><span class="tag ${stale ? 'bad' : 'ok'}"><span data-i18n-dynamic>${stale ? tr("未有近期同步") : tr("正常")}</span></span></td>
+          <td><span data-i18n-dynamic>${ago(x.last_sync_at)}</span></td><td>${x.events_received}</td><td>${x.media_received}</td>
+          <td>${x.sync_url ? `<div class="keybox"><code>${esc(x.site_key)}</code>
+            <button class="btn mini" onclick="cp(this,'${esc(x.site_key)}')"><span data-i18n="複製">複製</span></button></div>`
+            : `<span style="color:var(--dim)">${esc(x.site_key)}</span>`}</td></tr>`;
+      }).join('')}</table>`
+      : `<div class="empty-state"><span data-i18n="尚未新增現場機。">尚未新增現場機。</span><br><span data-i18n="有對外網絡的場地不需要現場機，AI 伺服器可直接推送事件至平台。">有對外網絡的場地不需要現場機，AI 伺服器可直接推送事件至平台。</span></div>`}
+    </div>`);
+}
+async function runSync(btn) {
+  btn.disabled = true; VisionI18n.setText(btn, () => tr("同步中…"));
+  try { const r = await api('/api/v1/sync/run', { method: 'POST' });
+    toast(`${tr("已補傳 ")}${r.events}${tr(" 宗事件、")}${r.media}${tr(" 個媒體")}`);
+  } catch (e) { toast(e.message); }
+  loadEdge();
+}
+function addEdge() {
+  VisionI18n.setHTML($('#edgeNew'), `<div class="card" style="margin-bottom:16px"><div class="body">
+    <div class="filters">
+      <div class="field"><label><span data-i18n="場地名稱">場地名稱</span></label><input id="esName" placeholder="例：屯門地盤（無外網）" data-i18n-placeholder="例：屯門地盤（無外網）"></div>
+      <div class="field"><label><span data-i18n="備註">備註</span></label><input id="esNote" placeholder="4G / 完全離線 / 每週上門同步" data-i18n-placeholder="4G / 完全離線 / 每週上門同步"></div>
+      <button class="btn primary" onclick="saveEdge()"><span data-i18n="建立">建立</span></button>
+      <button class="btn" onclick="$('#edgeNew').innerHTML=''"><span data-i18n="取消">取消</span></button>
+    </div></div></div>`);
+}
+async function saveEdge() {
+  try {
+    const j = await api('/api/v1/edge-sites', { method: 'POST',
+      body: JSON.stringify({ name: $('#esName').value, note: $('#esNote').value }) });
+    VisionI18n.setHTML($('#edgeNew'), `<div class="card" style="margin-bottom:16px"><div class="body">
+      <p style="margin:0 0 10px"><span data-i18n="請在該現場機的">請在該現場機的</span> <span class="mono">config.yaml</span> <span data-i18n="填入：">填入：</span></p>
+      <pre class="raw">role: "edge"
+
+edge:
+  site_key: "${esc(j.site_key)}"
+  site_name: "${esc($('#esName').value)}"
+  upstream_url: "${esc(j.upstream_url)}"</pre>
+      <p style="color:var(--muted);font-size:12px;margin:8px 0 0">
+        <span data-i18n="改完 systemctl restart aiep。這組 key 只會顯示一次，請立即記下。">改完 systemctl restart aiep。這組 key 只會顯示一次，請立即記下。</span></p>
+    </div></div>`);
+    loadEdge();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------------- 接收日誌 ---------------- */
+async function loadLog() {
+  const p = new URLSearchParams({ limit: 60 });
+  if ($('#lgChan').value) p.set('channel', $('#lgChan').value);
+  if ($('#lgErr').value === '1') p.set('only_errors', '1');
+  let d; try { d = await api('/api/v1/ingest-log?' + p); } catch (e) {
+    VisionI18n.setHTML($('#loglist'), `<div class="empty-state"><span data-i18n-error="${esc(e.message)}">${esc(e.message)}</span></div>`); return; }
+  VisionI18n.setHTML($('#loglist'), d.logs.length ? `<table>
+    <tr><th><span data-i18n="時間">時間</span></th><th><span data-i18n="通道">通道</span></th><th><span data-i18n="來源 IP">來源 IP</span></th><th>Content-Type</th><th><span data-i18n="大小">大小</span></th><th><span data-i18n="解析">解析</span></th><th><span data-i18n="內容">內容</span></th></tr>
+    ${d.logs.map(l => `<tr>
+      <td>${fmt(l.received_at)}</td><td>${esc(l.channel)}</td><td class="mono">${esc(l.remote_ip || '')}</td>
+      <td class="mono">${esc(l.content_type || '')}</td><td>${esc(l.content_length || '')}</td>
+      <td>${l.parse_ok ? "<span class=\"tag ok\"><span data-i18n=\"正常\">正常</span></span>"
+        : `<span class="tag bad" title="${esc(l.parse_error||'')}"><span data-i18n="失敗">失敗</span></span>`}</td>
+      <td><details><summary style="cursor:pointer;color:var(--info)"><span data-i18n="展開">展開</span></summary>
+        <pre class="raw">${esc(JSON.stringify(l.headers, null, 2))}
+
+${esc(l.body_text || tr("(二進制檔案：") + (l.body_file||'') + ')')}</pre>
+      </details></td></tr>`).join('')}</table>`
+    : "<div class=\"empty-state\"><span data-i18n=\"尚未有接收記錄。若原廠已設定推送地址，請先以測試接口確認網絡是否連通。\">尚未有接收記錄。若原廠已設定推送地址，請先以測試接口確認網絡是否連通。</span></div>");
+}
+
+/* ---------------- 通知設定 ---------------- */
+const NT_SAVING = new Set();
+let NT_ROWS = {email:[],telegram:[]};
+let NT = null, ntOffset = 0, ntRequest = 0;
+let NT_CAMERAS = [];
+let NT_SCHEDULE = null;
+const NT_WEEKDAYS=['星期一','星期二','星期三','星期四','星期五','星期六','星期日'];
+function ntScheduleDefault(){return {enabled:false,timezone:'Asia/Hong_Kong',slots:[],version:0};}
+function ntScheduleCopy(s){return {...s,slots:s.slots.map(r=>({...r,days:[...r.days]}))};}
+function ntScheduleMarkup(){return `<div class="card nt-card" id="ntScheduleCard"><h3 data-i18n="客戶預設通知時段">客戶預設通知時段</h3><p class="sub" data-i18n="未自訂的收件人沿用此客戶預設時段；自訂時段以各收件人的設定為準。香港時間（UTC+8），時段外不補發。">未自訂的收件人沿用此客戶預設時段；自訂時段以各收件人的設定為準。香港時間（UTC+8），時段外不補發。</p><label class="nt-check"><input id="nt-schedule-enabled" type="checkbox" style="width:auto" ${NT_SCHEDULE.enabled?'checked':''} onchange="ntScheduleToggle(this.checked)"> <span data-i18n="限制通知發送時段">限制通知發送時段</span></label><p class="sub" id="ntScheduleState"></p><fieldset id="ntScheduleEditor" style="border:0;padding:0;min-width:0" ${NT_SCHEDULE.enabled?'':'disabled'}><div id="ntScheduleRows"></div><button type="button" class="btn" onclick="ntScheduleAdd()"><span data-i18n="新增時段">新增時段</span></button></fieldset><p class="sub" data-i18n="結束時間早於開始時間代表跨午夜；星期以開始當日計。開始時間包含在內，結束時間不包含在內。">結束時間早於開始時間代表跨午夜；星期以開始當日計。開始時間包含在內，結束時間不包含在內。</p><p class="sub" data-i18n="儲存時段會取消本客戶已排隊的通知；測試通知同樣受時段限制。">儲存時段會取消本客戶已排隊的通知；測試通知同樣受時段限制。</p><button type="button" class="btn primary" id="ntScheduleSave" onclick="saveNotificationSchedule(this)"><span data-i18n="儲存通知時段">儲存通知時段</span></button></div>`;}
+function ntScheduleState(){
+  if(!NT_SCHEDULE)return;
+  $('#ntScheduleEditor').disabled=!NT_SCHEDULE.enabled;
+  VisionI18n.setText($('#ntScheduleState'),()=>tr(NT_SCHEDULE.enabled?'只在以下時段發送通知':'目前為全天通知（每週七天）'));
+}
+function ntScheduleToggle(enabled){NT_SCHEDULE.enabled=enabled;if(enabled&&!NT_SCHEDULE.slots.length)ntScheduleAdd();ntScheduleState();}
+function ntScheduleAdd(){if(NT_SCHEDULE.slots.length>=21)return toast(tr('最多 21 個通知時段'));NT_SCHEDULE.slots.push({days:[0,1,2,3,4],start:'09:00',end:'18:00',all_day:false});ntScheduleRows();}
+function ntScheduleDay(i,day,checked){const r=NT_SCHEDULE.slots[i];r.days=checked?[...new Set([...r.days,day])].sort((a,b)=>a-b):r.days.filter(x=>x!==day);}
+function ntScheduleAllDay(i,checked){const r=NT_SCHEDULE.slots[i];r.all_day=checked;if(!checked&&r.start===r.end){r.start='09:00';r.end='18:00';}ntScheduleRows();}
+function ntScheduleRows(){
+  VisionI18n.setHTML($('#ntScheduleRows'),NT_SCHEDULE.slots.map((r,i)=>`<div class="nt-schedule-row" style="border:1px solid var(--line);padding:12px;margin:12px 0;border-radius:5px"><div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">${NT_WEEKDAYS.map((day,d)=>`<label class="nt-check"><input type="checkbox" style="width:auto" data-schedule-day="${d}" ${r.days.includes(d)?'checked':''} onchange="ntScheduleDay(${i},${d},this.checked)"><span data-i18n="${day}">${day}</span></label>`).join('')}</div><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><label class="nt-check"><input type="checkbox" class="nt-schedule-all-day" style="width:auto" ${r.all_day?'checked':''} onchange="ntScheduleAllDay(${i},this.checked)"><span data-i18n="全日">全日</span></label><label style="flex:1;min-width:110px"><span data-i18n="開始時間">開始時間</span><input class="nt-schedule-start" type="time" value="${esc(r.start)}" ${r.all_day?'disabled':''} onchange="NT_SCHEDULE.slots[${i}].start=this.value"></label><label style="flex:1;min-width:110px"><span data-i18n="結束時間">結束時間</span><input class="nt-schedule-end" type="time" value="${esc(r.end)}" ${r.all_day?'disabled':''} onchange="NT_SCHEDULE.slots[${i}].end=this.value"></label><button type="button" class="btn mini" onclick="NT_SCHEDULE.slots.splice(${i},1);ntScheduleRows()"><span data-i18n="移除">移除</span></button></div></div>`).join(''));
+}
+async function saveNotificationSchedule(button){
+  if(!NT||!NT_SCHEDULE)return;
+  const generation=ntRequest,ticket=generation+':schedule',tid=$('#ntTenant').value;
+  if(NT_SAVING.has(ticket))return;
+  const body=ntScheduleCopy(NT_SCHEDULE);delete body.updated_at;
+  if(body.enabled&&!body.slots.length)return toast(tr('啟用時請設定 1 至 21 個通知時段'));
+  if(body.slots.some(r=>!r.days.length))return toast(tr('每個通知時段至少選擇一個星期日子'));
+  if(body.slots.some(r=>!r.all_day&&r.start===r.end))return toast(tr('開始及結束時間不可相同；全日請勾選全日'));
+  NT_SAVING.add(ticket);button.disabled=true;$('#ntScheduleEditor').disabled=true;$('#nt-schedule-enabled').disabled=true;
+  try{
+    const r=await api('/api/v1/notifications/schedule?tenant_id='+tid,{method:'PUT',body:JSON.stringify(body)});
+    if(generation!==ntRequest||!NT||tid!==$('#ntTenant').value)return;
+    NT.schedule=r;NT_SCHEDULE=ntScheduleCopy(r);
+    VisionI18n.setHTML($('#ntScheduleCard'),ntScheduleMarkup().replace(/^<div[^>]*>|<\/div>$/g,''));
+    ntScheduleRows();ntScheduleState();toast(tr('通知時段已儲存'));loadNotificationLogs();
+  }catch(e){if(generation===ntRequest&&NT)toast(e.message);}
+  finally{NT_SAVING.delete(ticket);if(generation===ntRequest&&NT){$('#ntScheduleSave').disabled=false;$('#nt-schedule-enabled').disabled=false;ntScheduleState();}}
+}
+function resetNotifications() {
+  ntRequest++;NT=null;NT_ROWS={email:[],telegram:[]};NT_CAMERAS=[];NT_SCHEDULE=null;NT_SAVING.clear();
+  $('#ntSettings').replaceChildren();$('#ntLogs').replaceChildren();$('#ntTenant').replaceChildren();
+}
+function ntScopeSummary(r) {
+  return r.camera_keys==null?tr('全部通道'):tr('指定通道（{0}）',[r.camera_keys.length]);
+}
+function ntRecipientScheduleSummary(r){return r.schedule==null?tr('沿用客戶時段'):r.schedule.enabled?tr('自訂時段（{0}）',[r.schedule.slots.length]):tr('全天通知（獨立設定）');}
+function ntRecipientScheduleUpdate(ch,i){VisionI18n.setText($('#nt-'+ch+'-time-summary-'+i),()=>ntRecipientScheduleSummary(NT_ROWS[ch]?.[i]||{}));}
+function ntRecipientScheduleMode(ch,i,mode){
+  const base=NT_SCHEDULE?.enabled?NT_SCHEDULE:{enabled:true,timezone:'Asia/Hong_Kong',slots:[{days:[0,1,2,3,4],start:'09:00',end:'18:00',all_day:false}]};
+  NT_ROWS[ch][i].schedule=mode==='inherit'?null:{enabled:base.enabled,timezone:'Asia/Hong_Kong',slots:base.slots.map(r=>({...r,days:[...r.days]}))};
+  ntRenderRecipientSchedule(ch,i);ntRecipientScheduleUpdate(ch,i);
+}
+function ntRecipientScheduleEnabled(ch,i,enabled){NT_ROWS[ch][i].schedule.enabled=enabled;ntRenderRecipientSchedule(ch,i);ntRecipientScheduleUpdate(ch,i);}
+function ntRecipientScheduleAdd(ch,i){const s=NT_ROWS[ch][i].schedule;if(s.slots.length>=21)return toast(tr('最多 21 個通知時段'));s.slots.push({days:[0,1,2,3,4],start:'09:00',end:'18:00',all_day:false});ntRenderRecipientSchedule(ch,i);ntRecipientScheduleUpdate(ch,i);}
+function ntRecipientScheduleDay(ch,i,j,day,checked){const r=NT_ROWS[ch][i].schedule.slots[j];r.days=checked?[...new Set([...r.days,day])].sort((a,b)=>a-b):r.days.filter(x=>x!==day);}
+function ntRecipientScheduleAllDay(ch,i,j,checked){const r=NT_ROWS[ch][i].schedule.slots[j];r.all_day=checked;if(!checked&&r.start===r.end){r.start='09:00';r.end='18:00';}ntRenderRecipientSchedule(ch,i);}
+function ntRenderRecipientSchedule(ch,i){
+  const s=NT_ROWS[ch][i].schedule;
+  VisionI18n.setHTML($('#nt-'+ch+'-time-body-'+i),`<label class="nt-scope-mode"><span data-i18n="時段設定方式">時段設定方式</span><select class="nt-recipient-time-mode" onchange="ntRecipientScheduleMode('${ch}',${i},this.value)"><option value="inherit" ${s==null?'selected':''} data-i18n="沿用客戶時段">沿用客戶時段</option><option value="custom" ${s!=null?'selected':''} data-i18n="自訂收件人時段">自訂收件人時段</option></select></label><p class="sub" data-i18n="自訂時段會取代此收件人的客戶預設時段，採香港時間；時段外不發通知，也不補發。">自訂時段會取代此收件人的客戶預設時段，採香港時間；時段外不發通知，也不補發。</p>${s==null?'':`<label class="nt-check"><input type="checkbox" class="nt-recipient-time-enabled" style="width:auto" ${s.enabled?'checked':''} onchange="ntRecipientScheduleEnabled('${ch}',${i},this.checked)"><span data-i18n="限制通知發送時段">限制通知發送時段</span></label><fieldset style="border:0;padding:0;min-width:0" ${s.enabled?'':'disabled'}>${s.slots.map((r,j)=>`<div class="nt-recipient-schedule-row" style="padding:12px;margin:12px 0;border:1px solid var(--line);border-radius:5px"><div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px">${NT_WEEKDAYS.map((day,d)=>`<label class="nt-check"><input type="checkbox" style="width:auto" data-recipient-day="${d}" ${r.days.includes(d)?'checked':''} onchange="ntRecipientScheduleDay('${ch}',${i},${j},${d},this.checked)"><span data-i18n="${day}">${day}</span></label>`).join('')}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><label class="nt-check"><input type="checkbox" class="nt-recipient-all-day" style="width:auto" ${r.all_day?'checked':''} onchange="ntRecipientScheduleAllDay('${ch}',${i},${j},this.checked)"><span data-i18n="全日">全日</span></label><label style="flex:1;min-width:110px"><span data-i18n="開始時間">開始時間</span><input type="time" class="nt-recipient-start" value="${esc(r.start)}" ${r.all_day?'disabled':''} onchange="NT_ROWS['${ch}'][${i}].schedule.slots[${j}].start=this.value"></label><label style="flex:1;min-width:110px"><span data-i18n="結束時間">結束時間</span><input type="time" class="nt-recipient-end" value="${esc(r.end)}" ${r.all_day?'disabled':''} onchange="NT_ROWS['${ch}'][${i}].schedule.slots[${j}].end=this.value"></label><button type="button" class="btn mini" onclick="NT_ROWS['${ch}'][${i}].schedule.slots.splice(${j},1);ntRenderRecipientSchedule('${ch}',${i});ntRecipientScheduleUpdate('${ch}',${i})"><span data-i18n="移除">移除</span></button></div></div>`).join('')}<button type="button" class="btn nt-recipient-add-time" onclick="ntRecipientScheduleAdd('${ch}',${i})"><span data-i18n="新增時段">新增時段</span></button></fieldset><p class="sub" data-i18n="結束時間早於開始時間代表跨午夜；星期以開始當日計。開始時間包含在內，結束時間不包含在內。">結束時間早於開始時間代表跨午夜；星期以開始當日計。開始時間包含在內，結束時間不包含在內。</p>`}`);
+}
+function ntUpdateScopeSummary(ch,i) {
+  VisionI18n.setText($('#nt-'+ch+'-scope-summary-'+i),()=>ntScopeSummary(NT_ROWS[ch]?.[i]||{}));
+  const warning=$('#nt-'+ch+'-scope-empty-'+i);
+  if(warning)warning.hidden=NT_ROWS[ch][i].camera_keys?.length!==0;
+}
+function ntScopeMode(ch,i,mode) {
+  NT_ROWS[ch][i].camera_keys=mode==='all'?null:[];
+  ntRenderScope(ch,i);ntUpdateScopeSummary(ch,i);
+}
+function ntCameraChecked(ch,i,key,input) {
+  const keys=NT_ROWS[ch][i].camera_keys;
+  if(input.checked && !keys.includes(key)) {
+    if(keys.length>=200){input.checked=false;return toast(tr('每位收件人最多選擇 200 個鏡頭通道'));}
+    keys.push(key);
+  } else if(!input.checked)NT_ROWS[ch][i].camera_keys=keys.filter(k=>k!==key);
+  ntUpdateScopeSummary(ch,i);
+}
+function ntFilterCameras(ch,i,value) {
+  const term=value.trim().toLocaleLowerCase();
+  document.querySelectorAll('#nt-'+ch+'-scope-body-'+i+' [data-camera-search]').forEach(node=>node.hidden=!node.dataset.cameraSearch.includes(term));
+}
+function ntRenderScope(ch,i) {
+  const r=NT_ROWS[ch][i],selected=r.camera_keys!=null,keys=r.camera_keys||[];
+  const options=NT_CAMERAS.map(c=>({key:c.key,label:c.server_name+' · '+c.name+' [VID '+c.source_vid+']'}));
+  for(const key of keys)if(!options.some(c=>c.key===key))options.push({key,missing:true,label:key.split(':')[0]});
+  VisionI18n.setHTML($('#nt-'+ch+'-scope-body-'+i),`<label class="nt-scope-mode"><span data-i18n="接收範圍">接收範圍</span>
+    <select id="nt-${ch}-scope-mode-${i}" onchange="ntScopeMode('${ch}',${i},this.value)"><option value="all" ${selected?'':'selected'} data-i18n="全部通道">全部通道</option><option value="selected" ${selected?'selected':''} data-i18n="指定鏡頭通道">指定鏡頭通道</option></select></label>
+    ${selected?`<input class="nt-camera-search" aria-label="搜尋鏡頭或設備" data-i18n-aria-label="搜尋鏡頭或設備" placeholder="${esc(tr('搜尋鏡頭或設備'))}" data-i18n-placeholder="搜尋鏡頭或設備" oninput="ntFilterCameras('${ch}',${i},this.value)">
+    <div class="nt-camera-list">${options.map(c=>`<label class="nt-camera-option" data-camera-search="${esc(c.label.toLocaleLowerCase())}"><input type="checkbox" data-camera-key="${esc(c.key)}" ${keys.includes(c.key)?'checked':''} onchange="ntCameraChecked('${ch}',${i},this.dataset.cameraKey,this)"><span>${c.missing?`<span data-i18n="已移除或更換的通道">已移除或更換的通道</span> #${esc(c.label)}`:esc(c.label)}</span></label>`).join('')||'<p class="sub" data-i18n="尚未有鏡頭通道；請先讓設備上傳事件。">尚未有鏡頭通道；請先讓設備上傳事件。</p>'}</div>
+    <p id="nt-${ch}-scope-empty-${i}" class="sub" style="color:var(--alert)" ${keys.length?'hidden':''} data-i18n="請至少選擇一個鏡頭通道；沒有選擇不會當作全部。">請至少選擇一個鏡頭通道；沒有選擇不會當作全部。</p>`:''}`);
+}
+async function ntReloadCameras(button) {
+  if(!NT)return;const tid=$('#ntTenant').value,generation=ntRequest;button.disabled=true;
+  try {
+    const r=await api('/api/v1/notifications/cameras?tenant_id='+tid);
+    if(generation!==ntRequest||!NT)return;
+    if(!Array.isArray(r.cameras))throw new Error('無法載入鏡頭通道，請重新載入通知設定後再試');
+    NT_CAMERAS=r.cameras;ntRenderRows('email');ntRenderRows('telegram');
+  }catch(e){if(generation===ntRequest)toast(e.message);}finally{button.disabled=false;}
+}
+const ntSplit = s => s.split(/[\n,;，；]+/).map(x => x.trim()).filter(Boolean);
+function ntField(id, label, value, type='text', hint='') {
+  return `<div class="field"><label for="${id}"><span data-i18n-dynamic>${label}</span></label><input id="${id}" type="${type}" value="${esc(value)}" autocomplete="off">${hint ? `<small style="color:var(--muted)"><span data-i18n-dynamic>${hint}</span></small>` : ''}</div>`;
+}
+function ntToggle(id,checked,label) {
+  return `<label class="nt-toggle"><input type="checkbox" id="${id}" ${checked?'checked':''} aria-label="${label}" data-i18n-aria-label-dynamic><span></span><span data-i18n-dynamic>${label}</span></label>`;
+}
+function ntCommon(ch, d) {
+  return `<div class="field">${ntToggle('nt-'+ch+'-enabled',d.enabled,tr(ch==='email'?'啟用 Email 通知':'啟用 Telegram 通知'))}</div>
+    <details><summary style="cursor:pointer;margin:12px 0"><span data-i18n="進階通知篩選">進階通知篩選</span></summary>
+    <div class="field"><label for="nt-${ch}-types"><span data-i18n="事件類型（每行一個，留空代表全部）">事件類型（每行一個，留空代表全部）</span></label>
+    <textarea id="nt-${ch}-types" rows="2">${esc(d.event_types.join('\n'))}</textarea></div>
+    <div class="field"><label for="nt-${ch}-synced"><span data-i18n="現場機同步事件">現場機同步事件</span></label><select id="nt-${ch}-synced">
+      <option value="0" data-i18n="不通知（避免重複）">不通知（避免重複）</option><option value="1" ${d.include_synced?'selected':''} data-i18n="包括儲存後建立的同步事件">包括儲存後建立的同步事件</option></select></div></details>`;
+}
+function ntRecipients(ch) {
+  return `<div class="card nt-card"><h3><span data-i18n-dynamic>${ch==='email'?tr("警報收件人"):tr("接收通知的 Chat ID")}</span></h3>
+    <p class="sub"><span data-i18n="最多 20 位；加入、移除或切換選項後，按「儲存設定」生效。">最多 20 位；加入、移除或切換選項後，按「儲存設定」生效。</span><span data-i18n-dynamic>${ch==='email'?tr("報表寄送尚未啟用。"):''}</span></p>
+    <div id="nt-${ch}-rows"></div>
+    <p class="sub" data-i18n="收件人備註只供平台辨識，不會加入通知內容。每位收件人可沿用客戶時段或設定自己的時段。">收件人備註只供平台辨識，不會加入通知內容。每位收件人可沿用客戶時段或設定自己的時段。</p>
+    <p class="sub" data-i18n="通知語言按收件人儲存，不會跟隨介面切換；英文通知會等候英文翻譯完成，最長 24 小時。">通知語言按收件人儲存，不會跟隨介面切換；英文通知會等候英文翻譯完成，最長 24 小時。</p>
+    <div class="nt-add"><input id="nt-${ch}-new" aria-label="新增收件人" placeholder="${ch==='email'?'name@example.com':tr("-1001234567890 或 @頻道名稱")}" onkeydown="if(event.key==='Enter'){event.preventDefault();ntAdd('${ch}');}" data-i18n-aria-label="新增收件人" data-i18n-placeholder-dynamic>
+      <button class="btn primary" onclick="ntAdd('${ch}')"><span data-i18n="加入">加入</span></button>
+      <button class="btn" onclick="testNotification('${ch}',this)"><span data-i18n-dynamic>${ch==='email'?tr("寄測試郵件"):tr("發送測試訊息")}</span></button></div>
+    <div style="margin-top:12px"><button class="btn primary" onclick="saveNotification('${ch}',this)"><span data-i18n="儲存設定">儲存設定</span></button></div>
+    <p class="sub"><span data-i18n="測試訊息不分鏡頭，會發送至所有已儲存且啟用警報的收件人；新加入的收件人請先儲存。">測試訊息不分鏡頭，會發送至所有已儲存且啟用警報的收件人；新加入的收件人請先儲存。</span> <span data-i18n="測試只發送至目前在通知時段內的收件人，時段外不補發。">測試只發送至目前在通知時段內的收件人，時段外不補發。</span></p></div>`;
+}
+function ntRenderRows(ch) {
+  VisionI18n.setHTML($('#nt-'+ch+'-rows'), NT_ROWS[ch].map((r,i)=>`<div class="nt-row ${r.enabled?'':'nt-off'}">
+    <label class="nt-toggle"><input type="checkbox" aria-label="啟用 ${esc(r.address)}" ${r.enabled?'checked':''} onchange="NT_ROWS['${ch}'][${i}].enabled=this.checked;ntRenderRows('${ch}')" data-i18n-aria-label="啟用 {0}" data-i18n-aria-label-param-0="${esc(r.address)}"><span></span></label>
+    <strong class="nt-address">${esc(r.address)}</strong>
+    <label style="flex:1;min-width:170px;max-width:320px"><span data-i18n="收件人備註">收件人備註</span><input id="nt-${ch}-note-${i}" type="text" maxlength="120" value="${esc(r.note||'')}" placeholder="例如：張先生／保安組" data-i18n-placeholder="例如：張先生／保安組" oninput="NT_ROWS['${ch}'][${i}].note=this.value"></label>
+    <label class="nt-check"><span data-i18n="通知語言">通知語言</span> <select id="nt-${ch}-language-${i}" style="width:auto;min-width:125px" onchange="NT_ROWS['${ch}'][${i}].language=this.value"><option value="zh-Hant" ${r.language==='en'?'':'selected'} data-i18n="繁體中文">繁體中文</option><option value="en" ${r.language==='en'?'selected':''}>English</option></select></label>
+    ${ch==='email'?`<label class="nt-check"><input type="checkbox" ${r.alerts?'checked':''} onchange="NT_ROWS.email[${i}].alerts=this.checked"> <span data-i18n="警報">警報</span></label><label class="nt-check" title="平台尚未提供報表寄送" data-i18n-title="平台尚未提供報表寄送"><input type="checkbox" disabled> <span data-i18n="報表（未啟用）">報表（未啟用）</span></label>`:''}
+    <button class="btn mini" onclick="NT_ROWS['${ch}'].splice(${i},1);ntRenderRows('${ch}')"><span data-i18n="移除">移除</span></button>
+    <details class="nt-scope"><summary><span data-i18n="接收通道">接收通道</span> · <span id="nt-${ch}-scope-summary-${i}"></span></summary><div id="nt-${ch}-scope-body-${i}"></div></details><details class="nt-recipient-time" style="flex-basis:100%"><summary><span data-i18n="通知時段">通知時段</span> · <span id="nt-${ch}-time-summary-${i}"></span></summary><div id="nt-${ch}-time-body-${i}"></div></details></div>`).join('') || "<p class=\"sub\"><span data-i18n=\"尚未加入收件人\">尚未加入收件人</span></p>");
+  NT_ROWS[ch].forEach((r,i)=>{ntRenderScope(ch,i);ntUpdateScopeSummary(ch,i);ntRenderRecipientSchedule(ch,i);ntRecipientScheduleUpdate(ch,i);});
+}
+function ntAdd(ch) {
+  const input=$('#nt-'+ch+'-new'), address=input.value.trim();
+  const valid=ch==='email'?/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(address):/^(?:-?[0-9]+|@[A-Za-z][A-Za-z0-9_]{4,})$/.test(address);
+  if(!valid)return toast(ch==='email'?tr("請填寫有效電郵地址"):tr("請填寫有效 Chat ID 或 @頻道名稱"));
+  if(NT_ROWS[ch].length>=20)return toast(tr("最多 20 位收件人"));
+  if(NT_ROWS[ch].some(r=>r.address.toLowerCase()===address.toLowerCase()))return toast(tr("這位收件人已存在"));
+  NT_ROWS[ch].push({address,enabled:true,alerts:true,language:'zh-Hant',note:'',schedule:null});input.value='';ntRenderRows(ch);
+}
+function ntButtons(ch) {
+  return `<button class="btn primary" onclick="saveNotification('${ch}',this)"><span data-i18n="儲存設定">儲存設定</span></button>`;
+}
+async function loadNotifications() {
+  if (!ME || !['super_admin','customer_admin'].includes(ME.role)) {
+    VisionI18n.setText($('#ntSettings'), () => tr("只有系統管理員及客戶管理員可以管理通知。")); return;
+  }
+  const generation=++ntRequest;
+  try {
+    const r = await api('/api/v1/tenants');
+    if(generation!==ntRequest)return;
+    VisionI18n.setHTML($('#ntTenant'), r.tenants.filter(t=>t.status==='active').map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join(''));
+    await loadNotificationSettings();
+  } catch(e) { if(generation===ntRequest)toast(e.message); }
+}
+async function loadNotificationSettings() {
+  const tid=$('#ntTenant').value, request=++ntRequest;
+  NT=null;NT_ROWS={email:[],telegram:[]};NT_CAMERAS=[];NT_SCHEDULE=null;ntOffset=0;
+  VisionI18n.setText($('#ntSettings'), () => tr("載入中…")); VisionI18n.setText($('#ntLogs'), () => tr("載入中…"));
+  if (!tid) { VisionI18n.setText($('#ntSettings'), () => tr("尚未有可設定的客戶。")); VisionI18n.setText($('#ntLogs'), () => ''); return; }
+  try {
+    const [d,channels]=await Promise.all([api('/api/v1/notifications/settings?tenant_id='+tid),api('/api/v1/notifications/cameras?tenant_id='+tid)]);
+    if (request!==ntRequest || tid!==$('#ntTenant').value) return;
+    if(!Array.isArray(channels.cameras))throw new Error('無法載入鏡頭通道，請重新載入通知設定後再試');
+    NT_CAMERAS=channels.cameras;
+    NT=d;
+    NT_SCHEDULE=ntScheduleCopy(d.schedule||ntScheduleDefault());
+    const e=d.email,t=d.telegram;
+    for(const ch of ['email','telegram']) NT_ROWS[ch]=(d[ch].recipient_entries || d[ch].recipients.map(address=>({address,enabled:true,alerts:true}))).map(r=>({...r,language:r.language||'zh-Hant',note:r.note||'',schedule:r.schedule?ntScheduleCopy(r.schedule):null,...(r.camera_keys!=null?{camera_keys:[...r.camera_keys]}:{})}));
+    VisionI18n.setHTML($('#ntSettings'), `<p class="sub"><span data-i18n="儲存後只處理新事件，並取消對應通知方式舊設定的待發通知。事件先等候約 10 秒以補齊描述。Email 與 Telegram 均發送事件圖片及文字，不發送影片；需要遮臉的事件會等圖片遮臉完成才發送，不改發純文字。等候最長 24 小時，超時保留失敗紀錄供手動重試。未啟用圖片遮臉的事件，缺圖最多等候 60 秒，之後發送文字及說明。Email 另附需要登入的事件連結。">儲存後只處理新事件，並取消對應通知方式舊設定的待發通知。事件先等候約 10 秒以補齊描述。Email 與 Telegram 均發送事件圖片及文字，不發送影片；需要遮臉的事件會等圖片遮臉完成才發送，不改發純文字。等候最長 24 小時，超時保留失敗紀錄供手動重試。未啟用圖片遮臉的事件，缺圖最多等候 60 秒，之後發送文字及說明。Email 另附需要登入的事件連結。</span></p>
+      <p class="sub"><span data-i18n="每位收件人可獨立選擇全部或指定鏡頭通道；Telegram 與 Email 分開設定。">每位收件人可獨立選擇全部或指定鏡頭通道；Telegram 與 Email 分開設定。</span> <button class="btn mini" onclick="ntReloadCameras(this)"><span data-i18n="更新通道清單">更新通道清單</span></button></p>
+      ${ntScheduleMarkup()}<div class="nt-layout">
+      <div><h3><span data-i18n="Email 通知">Email 通知</span></h3><p class="sub" data-i18n="實際事件郵件會附上可用的事件圖片；SMTP 測試郵件只發文字，不包含事件圖片。">實際事件郵件會附上可用的事件圖片；SMTP 測試郵件只發文字，不包含事件圖片。</p>${ntRecipients('email')}<div class="card nt-card"><h3><span data-i18n="郵件伺服器">郵件伺服器</span></h3>
+        ${ntField('nt-email-host',tr("SMTP 主機"),e.host)}
+        ${ntField('nt-email-port',tr("SMTP 連接埠"),e.port,'number')}
+        <div class="field"><label for="nt-email-security"><span data-i18n="連線加密">連線加密</span></label><select id="nt-email-security">
+          <option value="starttls" ${e.security==='starttls'?'selected':''} data-i18n="STARTTLS（通常為 587）">STARTTLS（通常為 587）</option>
+          <option value="ssl" ${e.security==='ssl'?'selected':''} data-i18n="SSL/TLS（通常為 465）">SSL/TLS（通常為 465）</option></select></div>
+        ${ntField('nt-email-username',tr("SMTP 帳號"),e.username)}
+        ${ntField('nt-email-password',tr("SMTP 密碼／應用程式密碼"),'','password',e.password_configured?tr("已儲存密碼；留空保留原值。"):tr("尚未儲存密碼。"))}
+        <label><input id="nt-email-clear" type="checkbox" style="width:auto"> <span data-i18n="清除已儲存密碼">清除已儲存密碼</span></label>
+        ${ntField('nt-email-sender',tr("寄件電郵"),e.sender,'email')}
+        ${ntCommon('email',e)}${ntButtons('email')}
+      </div></div>
+      <div><div class="card nt-card"><h3><span data-i18n="Telegram 通知">Telegram 通知</span></h3>
+        <p style="color:var(--muted)"><span data-i18n="填寫 BotFather 提供的 Bot Token。私人對話須先向 Bot 按 Start；群組須先加入 Bot 並允許發訊息及圖片。測試按鈕只發文字；實際事件會附上圖片。">填寫 BotFather 提供的 Bot Token。私人對話須先向 Bot 按 Start；群組須先加入 Bot 並允許發訊息及圖片。測試按鈕只發文字；實際事件會附上圖片。</span></p>
+        ${ntField('nt-telegram-token','Bot Token','','password',t.bot_token_configured?tr("已儲存 Token；留空保留原值。"):tr("尚未儲存 Token。"))}
+        <label><input id="nt-telegram-clear" type="checkbox" style="width:auto"> <span data-i18n="清除已儲存 Token">清除已儲存 Token</span></label>
+        ${ntCommon('telegram',t)}${ntButtons('telegram')}
+      </div>${ntRecipients('telegram')}</div></div>`);
+    ntRenderRows('email');ntRenderRows('telegram');ntScheduleRows();ntScheduleState();
+    await loadNotificationLogs();
+  } catch(e) { if (request===ntRequest) VisionI18n.setText($('#ntSettings'), () => VisionI18n.error(e.message)); }
+}
+async function saveNotification(ch,button) {
+  const generation=ntRequest,ticket=generation+':'+ch;
+  if (!NT || NT_SAVING.has(ticket)) return;
+  if(NT_ROWS[ch].some(r=>Array.isArray(r.camera_keys)&&!r.camera_keys.length))return toast(tr('請至少選擇一個鏡頭通道；沒有選擇不會當作全部。'));
+  for(const r of NT_ROWS[ch])if(r.schedule){
+    if(r.schedule.enabled&&!r.schedule.slots.length)return toast(tr('啟用時請設定 1 至 21 個通知時段'));
+    if(r.schedule.slots.some(s=>!s.days.length))return toast(tr('每個通知時段至少選擇一個星期日子'));
+    if(r.schedule.slots.some(s=>!s.all_day&&s.start===s.end))return toast(tr('開始及結束時間不可相同；全日請勾選全日'));
+  }
+  NT_SAVING.add(ticket);
+  const tid=$('#ntTenant').value;
+  const b={version:NT[ch].version,enabled:$('#nt-'+ch+'-enabled').checked,
+    recipient_entries:NT_ROWS[ch].map(r=>({...r})),recipients:NT_ROWS[ch].map(r=>r.address),event_types:ntSplit($('#nt-'+ch+'-types').value),
+    include_synced:$('#nt-'+ch+'-synced').value==='1',clear_secret:$('#nt-'+ch+'-clear').checked};
+  if(ch==='email') Object.assign(b,{host:$('#nt-email-host').value,port:Number($('#nt-email-port').value),
+    security:$('#nt-email-security').value,username:$('#nt-email-username').value,
+    password:$('#nt-email-password').value,sender:$('#nt-email-sender').value});
+  else b.bot_token=$('#nt-telegram-token').value;
+  button.disabled=true;
+  try {
+    const r=await api('/api/v1/notifications/settings/'+ch+'?tenant_id='+tid,{method:'PUT',body:JSON.stringify(b)});
+    if(generation!==ntRequest||!NT)return;
+    if (tid===$('#ntTenant').value) {
+      NT[ch]=r;
+      const secret=$('#nt-'+ch+(ch==='email'?'-password':'-token'));
+      secret.value='';
+      VisionI18n.setText(secret.parentElement.querySelector('small'), () => (r.password_configured||r.bot_token_configured)?tr("憑證已儲存；留空保留原值。"):tr("尚未儲存憑證。"));
+      $('#nt-'+ch+'-clear').checked=false;
+      loadNotificationLogs();
+    }
+    toast(tr("通知設定已儲存"));
+  } catch(e) { if(generation===ntRequest)toast(e.message); } finally { button.disabled=false; NT_SAVING.delete(ticket); }
+}
+async function testNotification(ch,button) {
+  const tid=$('#ntTenant').value,generation=ntRequest;
+  button.disabled=true;
+  try {
+    const r=await api('/api/v1/notifications/test/'+ch+'?tenant_id='+tid,{method:'POST'});
+    if(generation!==ntRequest||!NT)return;
+    toast(VisionI18n.error(r.message)); await loadNotificationLogs();
+    setTimeout(()=>{if(generation===ntRequest&&NT&&tid===$('#ntTenant').value)loadNotificationLogs();},3000);
+  } catch(e) { if(generation===ntRequest)toast(e.message); } finally { button.disabled=false; }
+}
+async function loadNotificationLogs() {
+  const tid=$('#ntTenant').value, offset=ntOffset,generation=ntRequest;
+  if(!tid)return;
+  try {
+    const r=await api('/api/v1/notifications/logs?tenant_id='+tid+'&offset='+offset);
+    if(generation!==ntRequest||!NT||tid!==$('#ntTenant').value || offset!==ntOffset)return;
+    $('#ntPrev').disabled=offset===0; $('#ntNext').disabled=offset+50>=r.total;
+    const status={pending:tr("待發送"),sending:tr("發送中"),retry:tr("等待重試"),sent:tr("已送出"),failed:tr("失敗"),cancelled:tr("已取消")};
+    VisionI18n.setHTML($('#ntLogs'), r.logs.length?`<p class="sub"><span data-i18n="共">共</span> ${r.total} <span data-i18n="筆紀錄">筆紀錄</span></p><table><tr><th><span data-i18n="建立時間">建立時間</span></th><th><span data-i18n="通道／事件">通道／事件</span></th><th><span data-i18n="收件人">收件人</span></th><th><span data-i18n="狀態">狀態</span></th><th><span data-i18n="嘗試次數">嘗試次數</span></th><th><span data-i18n="結果／操作">結果／操作</span></th></tr>${r.logs.map(j=>`<tr>
+      <td>${esc(fmt(j.created_at))}</td><td>${esc(j.channel)}／<span data-i18n-dynamic>${j.is_test?tr("測試"):'#'+j.event_id}</span></td>
+      <td>${esc(j.recipient)}${j.recipient_note?`<br><small>${esc(j.recipient_note)}</small>`:''}<br><small>${tr(j.language==='en'?'英文':'繁體中文')}</small></td><td>${status[j.status]||esc(j.status)}</td><td>${j.attempts}</td>
+      <td><span data-i18n-error="${esc(j.last_error|| (j.sent_at?fmt(j.sent_at):''))}">${esc(j.last_error|| (j.sent_at?fmt(j.sent_at):''))}</span>${j.status==='retry'?"<br><span data-i18n=\"下次：\">下次：</span>"+esc(fmt(new Date(j.available_at*1000).toISOString())):''}
+      ${j.status==='failed'?` <button class="btn mini" onclick="retryNotification(${j.id},this)"><span data-i18n="重試">重試</span></button>`:''}</td></tr>`).join('')}</table>`:"<p class=\"sub\"><span data-i18n=\"尚未有通知紀錄。可先儲存設定，再發送測試通知。\">尚未有通知紀錄。可先儲存設定，再發送測試通知。</span></p>");
+  }catch(e){toast(e.message);}
+}
+async function retryNotification(id,button) {
+  button.disabled=true;
+  try {await api('/api/v1/notifications/logs/'+id+'/retry?tenant_id='+$('#ntTenant').value,{method:'POST'});toast(tr("已排隊重試"));await loadNotificationLogs();}
+  catch(e){toast(e.message);}finally{button.disabled=false;}
+}
+
+VisionI18n.apply(document);
+/* ---------------- go ---------------- */
+boot();
+
+</script>
+</body>
+</html>

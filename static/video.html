@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title data-i18n="事件影片">事件影片</title>
+<style>
+:root{--ink:#0e1419;--panel:#161e26;--line:#26323c;--text:#d7e0e8;--muted:#7a8b99;--info:#5a9bd5}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--text);font:14px/1.5 ui-sans-serif,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif}main{max-width:1100px;margin:24px auto;padding:0 20px}header{display:flex;gap:18px;align-items:center;justify-content:space-between;margin-bottom:16px}h1{font-size:18px;margin:0}select,.btn{font:inherit;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:8px 12px}select{margin-left:8px}.btn{display:inline-block;text-decoration:none;cursor:pointer;margin:8px 8px 0 0}.btn:disabled{opacity:.45;cursor:not-allowed}a{color:var(--info)}.viewer{background:#080c10;border:1px solid var(--line);min-height:220px}video{display:block;width:100%;max-height:76vh;background:#080c10}video[hidden]{display:none}.status{padding:20px;background:var(--panel);color:var(--muted)}.help{color:var(--muted);font-size:12px;margin-top:16px}label{font-size:12px;color:var(--muted)}:focus-visible{outline:2px solid var(--info);outline-offset:2px}@media(max-width:600px){header{align-items:flex-start;flex-direction:column}main{margin-top:16px;padding:0 12px}}
+</style>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<main>
+<header><h1 data-i18n="事件影片">事件影片</h1><label><span data-i18n="界面語言">界面語言</span><select data-language-switch aria-label="界面語言" data-i18n-aria-label="界面語言"><option value="zh-HK">繁體中文</option><option value="en">English</option></select></label></header>
+<div class="viewer"><video id="viewerVideo" controls playsinline preload="metadata" hidden></video><div class="status" aria-live="polite"><span id="viewerMessage"></span><div><button class="btn" id="viewerResume" hidden data-i18n="按此播放">按此播放</button><button class="btn" id="viewerRetry" hidden data-i18n="重試播放">重試播放</button><a class="btn" id="viewerDownload" data-i18n="下載原片">下載原片</a></div></div></div>
+<p class="help" id="viewerHelp" data-i18n="原始影片已保留，你可以隨時下載原片。">原始影片已保留，你可以隨時下載原片。</p>
+</main>
+<script>
+const video = document.getElementById('viewerVideo');
+const message = document.getElementById('viewerMessage');
+const retryButton = document.getElementById('viewerRetry');
+const resumeButton = document.getElementById('viewerResume');
+const download = document.getElementById('viewerDownload');
+const tr = (key, args) => VisionI18n.t(key, args);
+const mediaId = location.pathname.match(/^\/video\/(\d+)\/?$/)?.[1];
+const signed = new URLSearchParams();
+['t','e','s'].forEach(k => { const value = new URLSearchParams(location.search).get(k); if (value != null) signed.set(k, value); });
+const endpoint = '/api/v1/media/' + mediaId + '/playback' + (signed.size ? '?' + signed : '');
+let state = 'pending', reason = '', notice = '', resume = false, busy = false, retryAt = 0, privacy = null;
+let poll = null, watchdog = null, retryTimer = null, controller = null, generation = 0, disposed = false;
+function downloadUrl(value) { const url = new URL(value, location.origin); url.searchParams.set('download','1'); return url.pathname + url.search; }
+download.href = downloadUrl('/media/' + mediaId + (signed.size ? '?' + signed : ''));
+function statusKey() {
+  if(privacy?.enabled){
+    if(notice)return notice.includes('下載原片')?'影片播放未能完成，請重試或下載遮臉影片。':notice;
+    if(state==='pending'||state==='processing')return '影片人臉遮罩處理中，完成後即可播放。';
+    if(state==='unavailable'||state==='disabled')return '遮臉服務尚未就緒，請聯絡管理員。';
+    if(state==='failed')return '影片遮臉未能完成；不會提供未遮罩原片。';
+    return '';
+  }
+  if (notice) return notice;
+  if (state === 'pending' || state === 'processing') return '影片正在準備播放，請稍候。';
+  if (state === 'disabled') return '影片播放準備功能已停用，請聯絡管理員。';
+  if (state === 'unavailable') return '影片播放服務尚未就緒，請聯絡管理員。';
+  if (state === 'failed') return reason === 'source_missing' ? '原始影片不存在，無法準備播放。' : '影片未能準備完成。可稍後重試或下載原片。';
+  return '';
+}
+function renderStatus() {
+  if (disposed) return;
+  VisionI18n.setText(message, () => {
+    const wait = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+    return tr(statusKey()) + (wait > 0 && state === 'failed' ? ' ' + tr('請在 {0} 秒後重試。', [wait]) : '');
+  });
+  retryButton.hidden = state !== 'failed' && !notice;
+  retryButton.disabled = busy || Date.now() < retryAt;
+  resumeButton.hidden = !resume;
+  clearTimeout(retryTimer);
+  if (Date.now() < retryAt) retryTimer = setTimeout(renderStatus, 1000);
+}
+function stopWatchdog() { clearTimeout(watchdog); watchdog = null; }
+function watchProgress() {
+  stopWatchdog();
+  if (resume) return;
+  watchdog = setTimeout(() => {
+    if (disposed || !video.getAttribute('src')) return;
+    notice = '影片載入逾時，請重試播放或下載原片。'; resume = false; renderStatus();
+  }, 15000);
+}
+async function play() {
+  if (disposed || !video.getAttribute('src')) return;
+  notice = ''; resume = false; renderStatus(); watchProgress();
+  try { await video.play(); }
+  catch (err) {
+    if (disposed || err.name === 'AbortError') return;
+    stopWatchdog(); resume = err.name === 'NotAllowedError';
+    notice = resume ? '瀏覽器已暫停自動播放，請按此播放。' : '影片無法播放，請重試播放或下載原片。';
+    renderStatus();
+  }
+}
+video.addEventListener('error', () => {
+  stopWatchdog(); if (!video.getAttribute('src') || disposed) return;
+  notice = video.error?.code === 2 ? '影片無法載入，請重試播放或下載原片。' : '影片無法播放，請重試播放或下載原片。';
+  resume = false; renderStatus();
+});
+['waiting','stalled','loadstart'].forEach(name => video.addEventListener(name, () => {
+  if (!video.getAttribute('src') || disposed || resume) return;
+  notice = '影片載入中…'; renderStatus(); watchProgress();
+}));
+['canplay','playing','timeupdate','ended'].forEach(name => video.addEventListener(name, () => {
+  stopWatchdog(); if (disposed) return;
+  if (!video.error && !resume) { notice = ''; renderStatus(); }
+}));
+video.addEventListener('pause', stopWatchdog);
+async function refresh(retry = false) {
+  if (disposed || busy && retry) return;
+  clearTimeout(poll); poll = null;
+  if (controller) controller.abort();
+  controller = new AbortController(); const request = controller;
+  const current = ++generation; busy = true; renderStatus();
+  const timeout = setTimeout(() => request.abort(), 15000);
+  try {
+    const response = await fetch(endpoint, retry ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({retry_failed:true}),signal:request.signal} : {signal:request.signal});
+    if (!response.ok) {
+      const err = new Error('status request failed'); err.status = response.status; throw err;
+    }
+    const result = await response.json();
+    if (disposed || current !== generation) return;
+    state = result.status; reason = result.reason || '';
+    if(result.privacy){
+      const changed=privacy&&(Boolean(privacy.enabled)!==Boolean(result.privacy.enabled)||Number(privacy.version||0)!==Number(result.privacy.version||0));
+      privacy=result.privacy;
+      if(changed){video.pause();video.removeAttribute('src');video.load();video.hidden=true;}
+      VisionI18n.setText(download,()=>tr(privacy.enabled?'下載遮臉影片':'下載原片'));
+      const help=document.getElementById('viewerHelp');help.removeAttribute('data-i18n');
+      VisionI18n.setText(help,()=>tr(privacy.enabled?'此影片套用客戶的人臉遮罩設定，下載亦使用遮臉副本。':'原始影片已保留，你可以隨時下載原片。'));
+    }
+    if (result.original_url) download.href = downloadUrl(result.original_url);
+    if (state === 'ready' && result.playback_url) {
+      retryAt = 0;
+      if (retry || !video.getAttribute('src')) {
+        notice = ''; resume = false;
+        if (retry) { video.pause(); video.removeAttribute('src'); video.load(); }
+        video.hidden = false; video.src = result.playback_url; video.load(); play();
+      }
+    } else {
+      notice = ''; resume = false;
+      retryAt = Date.now() + Math.max(0, Number(result.retry_after_seconds) || 0) * 1000;
+    }
+    renderStatus();
+    if (state === 'pending' || state === 'processing') poll = setTimeout(refresh, 2000);
+    else if(state==='ready')poll=setTimeout(refresh,5000);
+  } catch (err) {
+    if (disposed || current !== generation) return;
+    notice = err.status === 401 || err.status === 403 ? '影片連結已失效，請返回平台重新開啟。' : err.status === 404 ? '原始影片不存在，無法準備播放。' : err.name === 'AbortError' ? '影片狀態查詢逾時，請重試。' : '影片狀態無法讀取，請重試。';
+    resume = false; renderStatus();
+  } finally {
+    clearTimeout(timeout);
+    if (current === generation) { busy = false; renderStatus(); }
+  }
+}
+retryButton.onclick = () => { if (!busy && Date.now() >= retryAt) refresh(true); };
+resumeButton.onclick = play;
+window.addEventListener('pagehide', () => {
+  disposed = true; generation++; clearTimeout(poll); clearTimeout(retryTimer); stopWatchdog();
+  controller?.abort(); video.pause(); video.removeAttribute('src'); video.load();
+});
+if (mediaId) refresh();
+else { notice = '影片連結已失效，請返回平台重新開啟。'; download.hidden = true; renderStatus(); }
+</script>
+</body>
+</html>

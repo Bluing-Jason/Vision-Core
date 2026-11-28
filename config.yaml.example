@@ -1,0 +1,78 @@
+# Bluing AI Event Management Platform — Phase 1
+# 注意：install.sh / update.sh 永遠不會覆蓋已存在的 config.yaml
+
+# cloud = VPS 中央平台
+# edge  = 現場本地機（沒有網絡亦可完整運作，恢復網絡後自動補傳至雲端）
+role: "cloud"
+
+server:
+  host: "0.0.0.0"
+  port: 8700
+  # 對外 base URL，用於產生媒體簽名連結
+  base_url: "https://aiep.bluing.tech"
+
+security:
+  # 首次安裝時由 install.sh 自動產生；請勿手動改成弱值
+  session_secret: "CHANGE_ME_ON_INSTALL"
+  session_ttl_hours: 12
+  # 媒體簽名連結有效期
+  media_url_ttl_seconds: 900
+  # 接入層大小上限
+  max_event_body_bytes: 2097152        # 2 MB
+  max_file_bytes: 314572800            # 300 MB
+  # 只接受以下實際檔案格式（以 magic bytes 驗證，不信任副檔名）
+  allowed_media_mime:
+    - "image/jpeg"
+    - "image/png"
+    - "video/mp4"
+  # 每部 AI Server 每分鐘最多接受的請求數（0 = 不限）
+  ingest_rate_limit_per_min: 600
+
+storage:
+  data_dir: "/root/bluing-aiep/data"
+  db_path: "/root/bluing-aiep/data/aiep.db"
+  media_dir: "/root/bluing-aiep/data/media"
+  spool_dir: "/root/bluing-aiep/data/spool"
+  archive_dir: "/root/bluing-aiep/data/archive"
+
+# ── 只有 role: edge 才會使用 ────────────────────────────────
+# site_key 於雲端「現場機」頁面新增場地時產生，複製貼上即可。
+edge:
+  site_key: ""
+  site_name: ""
+  upstream_url: "https://aiep.bluing.tech"
+  sync_enabled: true
+  sync_interval_seconds: 60      # 4G 場地可調高至 300 以節省數據
+  sync_batch: 40
+  sync_media: true               # 數據成本高的場地可設為 false，只傳事件不傳圖片
+  media_max_upload_bytes: 20971520
+  connect_timeout: 10
+  read_timeout: 60
+
+# 現場值班屏（32 吋觸控屏）。token 由 install.sh 自動產生。
+# 開屏網址：http://<本機IP>:8700/wall?k=<token>
+wall:
+  enabled: true
+  token: ""
+  # 這部屏屬於哪一個客戶。系統只有一個客戶時可以留空；有多於一個客戶
+  # 就一定要填，否則掛在 A 客戶地盤的屏會看到 B 客戶的事件。
+  tenant_id:
+  sound: true
+  show_pending: 8
+
+ingest:
+  # Phase 1 必須開啟：記錄全部原始 Header 與 Body，用於驗證協議的實際行為
+  raw_log_enabled: true
+  raw_log_retention_days: 14
+  # 收到 keepalive 後多久沒有再收到即視為離線（協議為 30 秒一次）
+  offline_after_seconds: 90
+  # 事件在多久之後仍缺少必要媒體即標示為 incomplete
+  event_incomplete_after_seconds: 300
+  # 收到檔案但一直配對不到事件，保留多久後標為 orphan
+  media_orphan_after_hours: 48
+  # 自動建立未見過的攝像機記錄
+  auto_create_cameras: true
+
+logging:
+  level: "INFO"
+  file: "/root/bluing-aiep/data/aiep.log"

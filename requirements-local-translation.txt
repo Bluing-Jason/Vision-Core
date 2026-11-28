@@ -1,0 +1,3 @@
+# Install only into .translation-venv; the platform environment stays separate.
+ctranslate2==4.8.2
+sentencepiece==0.2.1
